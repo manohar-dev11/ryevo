@@ -7,17 +7,21 @@ Versions, ordering, and pilot release gates are proposed. Phase 0 creates the de
 - **Deliverables.** Reviewed PRD, architecture, game engine, data, protocol, UI and security contracts, test and operations plans, ADRs, repository practices, and Phase 1 backlog.
 - **Exit.** Link and requirement coverage checks pass. Phase 1 defaults are recorded with their status, and pilot blockers have a named decision area.
 
-## Phase 1 · Foundation and playable vertical slice · Target v0.1.0-alpha
+## Phase 1 · Application foundation · v0.1.0-dev
 
-- **M1 — Private room on Windows.** Complete RYE-101–RYE-106. Establish the Go/Svelte workspace, dev SQLite schema, guest identity, invites, authoritative room ownership and live roster, and a browser smoke path. Exit with two independent guest browsers in the same private room, live presence through one bounded owner, and tests for denied access and queue behavior. The native development path works without paid services.
-- **M2 — First complete game loop.** Complete RYE-107–RYE-111. Add the shared engine and Tic-Tac-Toe, readiness, both host modes, the spectator view, reconnect and room cleanup. Exit with separate host, player, and spectator browser contexts completing a game and rematch with the same invitation. Verify expiry, duplicate actions, stale actions, and restart recovery on SQLite. M2 depends on M1.
+- **M1 — Go and Svelte foundation.** Complete RYE-101 with a Go HTTP service, a responsive dashboard preview, a native Windows setup, and production static serving. Verify Go and frontend startup, live platform information, themes, and local builds. Prepare Docker and CI and report checks that require an external runner.
 
-## Phase 2 · Launch catalog and quality · Target v0.2.0-alpha
+## Phase 2 · Private rooms and playable vertical slice · Target v0.1.0-alpha
 
-- **M3 — Complete the game catalog.** Implement Connect Four with the registered contract and Trivia with phase-specific projection, question provenance, scoring, deadlines, and timing accommodation review. Exit with all three games in one room and the approved seat and host behavior for transitions. Depends on M2 and a scoped launch content bank.
-- **M4 — Harden the product.** Implement both themes, responsive and accessible UX, browser and authorization tests, Postgres migration parity, Docker smoke, and a recovery rehearsal. Exit with the PRD acceptance coverage and measured results against the proposed targets, with any deviations resolved or explicitly accepted. Depends on M3 for full catalog testing. Security and deployment tasks can begin after M1.
+- **M2 — Private room on Windows.** Complete RYE-102–RYE-106. Add the dev SQLite schema, guest identity, invites, authoritative room ownership and live roster, and a browser smoke path. Exit with two independent guest browsers in the same private room, live presence through one bounded owner, and tests for denied access and queue behavior. Depends on M1.
+- **M3 — First complete game loop.** Complete RYE-107–RYE-111. Add the shared engine and Tic-Tac-Toe, readiness, both host modes, the spectator view, reconnect and room cleanup. Exit with separate host, player, and spectator browser contexts completing a game and rematch with the same invitation. Verify expiry, duplicate actions, stale actions, and restart recovery on SQLite. Depends on M2.
 
-## Phase 3 · Invitation pilot · Target v0.9.0-beta, then v1.0.0
+## Phase 3 · Launch catalog and quality · Target v0.2.0-alpha
+
+- **M4 — Complete the game catalog.** Implement Connect Four with the registered contract and Trivia with phase-specific projection, question provenance, scoring, deadlines, and timing accommodation review. Exit with all three games in one room and the approved seat and host behavior for transitions. Depends on M3 and a scoped launch content bank.
+- **M5 — Harden the product.** Extend both themes and accessible responsive layouts through the game flows. Verify browsers, authorization, PostgreSQL migrations, Docker smoke, and recovery. Exit with the PRD acceptance coverage and measured results against the proposed targets, with any deviations resolved or explicitly accepted. Depends on M4 for full catalog testing. Security and deployment tasks can begin after M1.
+
+## Phase 4 · Invitation pilot · Target v0.9.0-beta, then v1.0.0
 
 - Confirm pilot cohort and privacy, accessibility and hosting decisions. Activate the private reporting route and operational response, and set budgets and alert owners. Demonstrate healthy reconnect, single-owner deployments, and isolated PostgreSQL restore. Run a small measured pilot with the approved product and availability scorecard.
 - Promote to v1.0.0 after the PRD definition of done, pilot findings, and the approval to expand. The production service remains a single active application unless evidence supports an approved distributed design.

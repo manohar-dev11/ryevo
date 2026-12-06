@@ -2,9 +2,9 @@
 
 ## Local development on Windows with 8 GB RAM
 
-The ₹0 development path runs one native Go process with a local SQLite file, one Vite development process, and a browser. Route development API and WebSocket traffic through the Vite proxy to the Go process on loopback. Keep SQLite data outside the tracked tree or in an ignored local data path, and use test-only databases for automated tests. Local guest flows need no Redis, Docker Desktop, PostgreSQL service, Discord application, or paid cloud account. Docker is the deployment format. Native day-to-day development avoids running a container VM alongside the editor and browser. Docker's Windows requirements remain relevant for optional local image builds. [Docker Desktop on Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
+The ₹0 Phase 1 development path runs one native Go process, one Vite process, and a browser. Vite proxies the REST API and probes to Go on loopback. The foundation has no database or external service dependency. SQLite and WebSocket traffic arrive with rooms. Keep SQLite data outside the tracked tree or in an ignored local data path, and use test-only databases for automated tests. Docker is the deployment format. Native day-to-day development avoids running a container VM alongside the editor and browser. [Windows setup commands](../README.md#run-locally-on-windows) · [Docker Desktop on Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
 
-Use one browser test worker and small room fixtures on the workstation. Run PostgreSQL integration jobs, Docker builds, full cross-browser matrices, and the load harness in CI or a separate environment, as resources permit. The architecture is sized for this workflow by design. Phase 1 must measure editor plus Go/Vite idle and active memory and verify basic play without sustained paging on the reference Windows machine. No workstation benchmark has been run.
+Use one frontend unit test worker locally. Run PostgreSQL integration jobs, Docker builds, full cross-browser matrices, and the load harness in CI or a separate environment, as resources permit. Measure editor plus Go and Vite memory and verify basic SQLite play on the reference 8 GB Windows machine once the room flow is available. No workstation capacity benchmark has been run.
 
 ## Hosting options and proposed cost assumptions
 
@@ -15,6 +15,8 @@ Use one browser test worker and small room fixtures on the workstation. Run Post
 Review GitHub Actions runner, artifact, and cache usage against the account plan. Configure spending controls before connecting any billable account, prefer small PR checks, and reserve full matrices for integrations and releases. [GitHub Actions billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage)
 
 ## Environment and deployment
+
+The foundation's multi-stage image packages the built frontend and a static Go executable in a `scratch` image running as user and group `65532`. Its health check calls the binary's `healthcheck` command, which probes `/ready`. The build context allowlists application inputs and excludes environment files, local databases, and private keys. GitHub Actions defines a Linux job to build and smoke the image. The environment, migration, and traffic design below applies as persistence and rooms land.
 
 Use separate `local`, `test`, `staging`, and `production` configuration and databases. Use synthetic staging guests and questions. Keep production secrets and backups isolated from developers' data and from CI jobs without deployment authorization. Validate config and expected schema on startup. Build a multi-stage Docker image with the frontend bundle and Go server, run it as a non-root process, and ship the same immutable artifact to staging and production. Bind public traffic through a TLS edge supporting WebSocket upgrades and configurable idle timeouts. Run PostgreSQL on private connectivity with durable volumes. Keep one active owner process across restarts and deployments.
 
