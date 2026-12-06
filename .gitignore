@@ -1,0 +1,48 @@
+# Go build and test output
+/bin/
+/build/
+*.exe
+*.test
+*.prof
+coverage.out
+
+# Frontend and browser test output
+node_modules/
+dist/
+.vite/
+.svelte-kit/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Local data and SQLite sidecars
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.sqlite3-journal
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local tooling and OS output
+*.log
+.DS_Store
+Thumbs.db
