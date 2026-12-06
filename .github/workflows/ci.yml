@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Check Go formatting
+        run: |
+          unformatted=$(gofmt -l cmd internal)
+          if [ -n "$unformatted" ]; then
+            printf '%s\n' "$unformatted"
+            exit 1
+          fi
+      - run: go vet ./cmd/... ./internal/...
+      - run: go test ./cmd/... ./internal/...
+      - run: go test -race ./cmd/... ./internal/...
+      - run: go build ./cmd/... ./internal/...
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+
+  container:
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build release image
+        run: docker build --tag ryevo:ci .
+      - name: Verify the container and same-origin frontend
+        run: |
+          container=$(docker run --detach --publish 127.0.0.1:18080:8080 ryevo:ci)
+          trap 'docker logs "$container"; docker rm --force "$container"' EXIT
+          test "$(docker inspect --format '{{.Config.User}}' "$container")" = '65532:65532'
+          timeout 45s bash -c 'until test "$(docker inspect --format "{{.State.Health.Status}}" "$1")" = healthy; do sleep 1; done' _ "$container"
+          curl --fail --silent http://127.0.0.1:18080/health
+          curl --fail --silent http://127.0.0.1:18080/ready
+          curl --fail --silent http://127.0.0.1:18080/api/v1/info | grep '"multiplayer":false'
+          curl --fail --silent --header 'Accept: text/html' http://127.0.0.1:18080/discover | grep 'id="app"'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Accept: text/html' http://127.0.0.1:18080/api/v1/unknown)" = 404
