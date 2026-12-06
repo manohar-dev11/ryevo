@@ -2,7 +2,7 @@
 
 ## Scope and decisions
 
-Ryevo is a modular monolith in a monorepo. Go `net/http` serves the REST API, the Coder WebSocket transport, and the built Svelte frontend from one production origin. SQLite is the local database and PostgreSQL is the production database. Docker builds the deployable application. GitHub Actions checks and packages it, and GitHub Projects tracks work. The logical boundaries below are for Phase 1 implementation. Numerical defaults and policies marked proposed in the [PRD](PRODUCT_REQUIREMENTS.md#21-assumptions-and-open-decisions) are configurable planning baselines.
+Ryevo is a modular monolith in a monorepo. The foundation serves the REST API and built Svelte frontend from one Go `net/http` origin. The room phases will add the Coder WebSocket transport, SQLite for local development, and PostgreSQL for production. Docker packages the deployable application. GitHub Actions defines CI checks, and GitHub Projects is the approved tracker. Numerical defaults and policies marked proposed in the [PRD](PRODUCT_REQUIREMENTS.md#21-assumptions-and-open-decisions) are configurable planning baselines.
 
 ## Components and dependencies
 
@@ -13,7 +13,13 @@ Ryevo is a modular monolith in a monorepo. Go `net/http` serves the REST API, th
 - **Game engine and game modules.** The shared contract dispatches rules, deadlines, results, and recipient-specific projections by game key. Modules depend on engine types and pure rule inputs. The engine and rules have no transport or database dependencies. [Game engine](GAME_ENGINE.md)
 - **Persistence and operations.** Database adapters implement transactional storage and expiry queries. The operations layer supplies configuration, the server clock, metrics, and shutdown. Register transport, stores, and modules at the Go composition root. Discord integration sits behind its own boundary when approved.
 
-Implementation can start with `cmd/ryevo`, Go packages under `internal`, and `web` for the frontend. Keep migrations in the persistence package's ownership and tests close to their subjects. Create directories as features land.
+The Go entry point is `cmd/ryevo`, with process configuration and HTTP handling in `internal/config` and `internal/httpapi`. The frontend lives in `web`. Keep migrations in the persistence package's ownership and tests close to their subjects. Create directories as features land.
+
+## Phase 1 implementation boundary
+
+The composition root validates process configuration, opens the optional built asset directory, and starts one `net/http` server. It serves `GET /health`, `GET /ready`, and `GET /api/v1/info`. Readiness changes to false before shutdown, and the process gives handlers up to ten seconds to drain. HTTP middleware sets a server-generated request ID, emits structured `slog` records, and prevents panic details from entering responses or logs. Requests have bounded server timeouts. Development CORS is opt-in for exact origins, and the normal Vite path proxies requests on the browser's origin.
+
+The preview frontend fetches platform information and handles connecting, service errors, and loss of connectivity. The production binary serves hashed Vite assets from a rooted directory and serves `index.html` on HTML navigation. API, WebSocket, probe, and asset paths keep their own routing and error handling. SQLite, PostgreSQL, Coder WebSockets, membership, and game rules remain planned boundaries. The later sections describe their intended design. [Windows commands and configuration](../README.md#run-locally-on-windows)
 
 ## Ownership and concurrency
 

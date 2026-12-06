@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320" viewBox="0 0 640 320" fill="none">
+  <defs>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#F5AB9D" fill-opacity=".52"/></pattern>
+    <linearGradient id="board" x1="191" y1="72" x2="453" y2="243" gradientUnits="userSpaceOnUse"><stop stop-color="#C18399"/><stop offset="1" stop-color="#7A465F"/></linearGradient>
+    <g id="slot"><circle r="12" fill="#3E2941" stroke="#D99AAD" stroke-width="1.4"/></g>
+    <g id="orange"><use href="#slot"/><circle r="10.5" fill="#FFC681"/><circle r="7.2" stroke="#AA6549" stroke-opacity=".65" stroke-width="1.2"/></g>
+    <g id="pink"><use href="#slot"/><circle r="10.5" fill="#ED91A9"/><circle r="7.2" stroke="#A95175" stroke-opacity=".65" stroke-width="1.2"/></g>
+  </defs>
+  <path fill="#3A2638" d="M0 0h640v320H0z"/>
+  <path fill="url(#dots)" d="M0 0h640v320H0z" opacity=".69"/>
+  <ellipse cx="322" cy="162" rx="234" ry="83" transform="rotate(9 322 162)" stroke="#CF8192" stroke-opacity=".68"/>
+  <ellipse cx="322" cy="162" rx="212" ry="69" transform="rotate(9 322 162)" stroke="#CF8192" stroke-opacity=".61" stroke-dasharray="3 8"/>
+  <g transform="rotate(9 320 161)">
+    <rect x="194" y="59" width="260" height="191" rx="21" fill="#27182A"/>
+    <path d="M203 229v25m231-25v25" stroke="#B5798D" stroke-width="12" stroke-linecap="round"/>
+    <rect x="186" y="51" width="260" height="189" rx="21" fill="url(#board)" stroke="#E6A9BA" stroke-width="2.5"/>
+    <g>
+      <use href="#slot" x="215" y="69"/><use href="#slot" x="249" y="69"/><use href="#slot" x="283" y="69"/><use href="#slot" x="317" y="69"/><use href="#slot" x="351" y="69"/><use href="#slot" x="385" y="69"/><use href="#slot" x="419" y="69"/>
+      <use href="#slot" x="215" y="94"/><use href="#slot" x="249" y="94"/><use href="#slot" x="283" y="94"/><use href="#slot" x="317" y="94"/><use href="#slot" x="351" y="94"/><use href="#slot" x="385" y="94"/><use href="#slot" x="419" y="94"/>
+      <use href="#slot" x="215" y="124"/><use href="#slot" x="249" y="124"/><use href="#slot" x="283" y="124"/><use href="#orange" x="317" y="124"/><use href="#slot" x="351" y="124"/><use href="#slot" x="385" y="124"/><use href="#slot" x="419" y="124"/>
+      <use href="#slot" x="215" y="154"/><use href="#pink" x="249" y="154"/><use href="#orange" x="283" y="154"/><use href="#pink" x="317" y="154"/><use href="#slot" x="351" y="154"/><use href="#slot" x="385" y="154"/><use href="#slot" x="419" y="154"/>
+      <use href="#pink" x="215" y="184"/><use href="#orange" x="249" y="184"/><use href="#pink" x="283" y="184"/><use href="#orange" x="317" y="184"/><use href="#slot" x="351" y="184"/><use href="#pink" x="385" y="184"/><use href="#slot" x="419" y="184"/>
+      <use href="#orange" x="215" y="214"/><use href="#pink" x="249" y="214"/><use href="#orange" x="283" y="214"/><use href="#pink" x="317" y="214"/><use href="#pink" x="351" y="214"/><use href="#orange" x="385" y="214"/><use href="#slot" x="419" y="214"/>
+    </g>
+  </g>
+  <circle cx="499" cy="95" r="17" fill="#FFC681" stroke="#724259" stroke-width="3"/>
+  <circle cx="499" cy="95" r="11" stroke="#CA865D" stroke-width="1.5"/>
+  <circle cx="136" cy="218" r="17" fill="#F39BB1" stroke="#724259" stroke-width="3"/>
+  <circle cx="136" cy="218" r="11" stroke="#B76784" stroke-width="1.5"/>
+  <path d="M148 87v15m-7-7h14m367 123v15m-7-7h14" stroke="#FFD093" stroke-width="2" stroke-linecap="round"/>
+</svg>

@@ -92,7 +92,7 @@ Ryevo gives the group one invitation and one room for the session. Clear roles, 
 ### Interface
 
 - **FR-019 — Responsive interface (Confirmed).** Joining, hosting, playing, and spectating are usable on mobile and desktop. The roster, game state, and essential controls remain available in both layouts.
-- **FR-020 — Light and dark themes (Confirmed).** Guests can use either theme. The proposal follows the system preference on first visit and remembers explicit theme choices in the browser.
+- **FR-020 — Light and dark themes (Confirmed).** Guests can use either theme. The foundation preview defaults to dark and remembers explicit theme choices in the browser.
 
 ## 10. Non-functional requirements
 
@@ -105,7 +105,7 @@ Ryevo gives the group one invitation and one room for the session. Clear roles, 
 - **NFR-007 — Deployment and delivery (Confirmed stack, proposed quality gates).** Use Docker for deployment, GitHub Actions for CI/CD, and GitHub Projects for issue tracking. Build reproducible release artifacts and gate deployment on formatting, linting, type checks, tests, and migration validation. Use a smoke test for guest creation, joining, and WebSocket updates on the deployed service.
 - **NFR-008 — Browser compatibility (Proposed).** Verify core flows on the current and previous major versions of desktop Chrome, Edge, Firefox, and Safari, plus iOS Safari and Android Chrome. Include touch on mobile and keyboard on desktop. See D-08.
 - **NFR-009 — Room ownership and backpressure (Confirmed).** Keep one authoritative state owner per room and process its actions sequentially through bounded queues. Slow WebSocket clients cannot block that owner or other clients. Keep local, test, and production data isolated. [Architecture](ARCHITECTURE.md#ownership-and-concurrency)
-- **NFR-010 — Local development footprint (Confirmed constraint).** Support an 8 GB RAM Windows workstation with a native Go and Vite workflow backed by local SQLite and a small test loop. Keep routine local development independent of paid services. Verify the workstation path in Phase 1. [Infrastructure](INFRASTRUCTURE.md#local-development-on-windows-with-8-gb-ram)
+- **NFR-010 — Local development footprint (Confirmed constraint).** Support an 8 GB RAM Windows workstation with a native Go and Vite workflow and a small test loop. Use SQLite when persistence is introduced. Keep routine local development independent of paid services. Verify the native shell in Phase 1 and the full SQLite room flow in Phase 2. [Infrastructure](INFRASTRUCTURE.md#local-development-on-windows-with-8-gb-ram)
 
 ## 11. MVP scope
 

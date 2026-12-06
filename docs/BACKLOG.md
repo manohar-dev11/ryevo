@@ -4,7 +4,8 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 
 ## Epic RYE-E01 · Workspace and platform foundations
 
-- **RYE-101 · P0 · Bootstrap monorepo and checks.** Establish Go `net/http` entry, Svelte/TypeScript/Vite/Tailwind shell, native Windows loopback workflow, and GitHub Actions checks. **Accept when** Go and frontend startup and a health smoke test work with documented commands and no paid services, and CI runs format, type, and test checks. NFR-001/002/007.
+- **RYE-101 · P0 · Application foundation (Phase 1).** Establish the Go service and probes, v1 info endpoint, Svelte/TypeScript/Vite/Tailwind preview dashboard, native Windows workflow, production static serving, Docker image, and GitHub Actions checks. **Accept when** Go and Vite start locally, the dashboard verifies connectivity and supports themes and responsive discovery, automated checks and builds run, and the Docker and hosted CI verification status is reported. NFR-001/002/007/010.
+  **Status.** Implemented and verified locally. Hosted Linux race and Docker checks remain pending. [Verification results](../README.md#phase-1-verification)
 - **RYE-102 · P0 · Implement storage contracts and SQLite migrations.** Depends on RYE-101. **Accept when** migrations and rollback strategy are reviewed, isolated SQLite fixtures can store and lookup rooms, memberships, and receipts, and tests prove atomic updates and FK behavior. NFR-003, AC-14.
 - **RYE-103 · P0 · Implement anonymous sessions and invitation primitives.** Depends on RYE-102. **Accept when** a browser gets a stable anonymous identity, session expiry and origin validation are tested, and code/link credentials are distinct from membership and absent from logs. AC-01/13.
 
@@ -20,7 +21,7 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 
 - **RYE-109 · P0 · Implement module contract and registry.** Depends on RYE-102/104. **Accept when** a module can initialize, validate and apply intents, handle departures and timers, project roles, and checkpoint through the common interface. A lazy game view registers without edits to transport or room rule branches. AC-04/15.
 - **RYE-110 · P0 · Deliver Tic-Tac-Toe slice.** Depends on RYE-107/109. **Accept when** all terminal and illegal move cases pass, two guests can play, an independent spectator can follow using either host arrangement, and a rematch uses the same room. Persist and restore the game through the contract. AC-02–AC-04/09.
-- **RYE-111 · P0 · Verify Phase 1 end to end.** Depends on RYE-106/108/110. **Accept when** the documented 8 GB Windows local path passes guest join, play, spectator, refresh, takeover, and repeated game tests with SQLite. Run race and authorization suites and report actual results and gaps. AC-01/04–AC-08/09/13/15.
+- **RYE-111 · P0 · Verify Phase 2 end to end.** Depends on RYE-106/108/110. **Accept when** the documented 8 GB Windows local path passes guest join, play, spectator, refresh, takeover, and repeated game tests with SQLite. Run race and authorization suites and report actual results and gaps. AC-01/04–AC-08/09/13/15.
 - **RYE-201 · P0 · Implement Connect Four.** Depends on RYE-109/111. **Accept when** the separate module and lazy game view implement gravity, full-column handling, all win directions, draws, and spectator views with no core engine redesign. AC-04/10/15.
 - **RYE-202 · P0 · Implement Multiplayer Trivia and source launch content.** Depends on RYE-109/111 and decisions on question set and timing. **Accept when** timed answers and reveal produce correct scores and ties, private information stays absent in every unauthorized projection, and the approved source and attribution records exist. AC-04/11, SEC-005.
 

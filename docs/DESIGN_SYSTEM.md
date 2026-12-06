@@ -4,17 +4,20 @@
 
 **Ryevo** · *One room. Endless play.* Use a text wordmark until original brand artwork is available. The interface prioritizes the room and the current decision. Put the invitation and role near the roster, the current turn and input near the board, and connection feedback near the action it affects. Use short labels such as “Copy invite”, “Ready”, and “Back to lobby”. Use original or appropriately licensed artwork, with provenance recorded before shipping. Game boards share Ryevo's typography and components while retaining familiar rules and visual cues.
 
-## Proposed tokens
+## Foundation tokens
 
-- **Light.** Canvas `#F6F8FC`, surface `#FFFFFF`, primary text `#14223A`, secondary text `#43546D`, control border `#667A95`, accent `#254BC7`, text on accent `#FFFFFF`.
-- **Dark.** Canvas `#101722`, surface `#192536`, primary text `#F0F5FF`, secondary text `#B4C5DE`, control border `#7C92B2`, accent `#ACC0FF`, text on accent `#121F45`.
+- **Brand.** Primary `#818CF8`, accent `#2DD4BF`, and dark canvas `#11121C`. Use theme-specific text colors for contrast and reserve the accent for the connected service indicator.
+- **Light.** Canvas `#F5F6FC`, surface `#FFFFFF`, primary text `#1D223A`, secondary text `#484F70`, and deep indigo for accent text.
+- **Dark.** Canvas `#11121C`, surface `#191B2A`, primary text `#F4F5FF`, and secondary text `#B1B4CC`.
 - **Typography.** Use a native system sans-serif stack for UI, regular and semibold weights, 16 px body default, and tabular numerals for codes and scoreboards. Use readable letter spacing for invitations and mixed-case button labels. Preserve browser zoom and user font settings.
 - **Spacing and shape.** Use a 4 px spacing unit, with 8, 12, 16, 24, and 32 px group spacing as defaults. Use clear surface boundaries, a visible focus outline with offset, and a consistent corner radius. Reserve animations for state changes with a reduced-motion equivalent.
-- **Theme preference.** Start with the device preference. Offer explicit light and dark selections and persist the choice locally. Theme settings have no effect on match authority or guest credentials.
+- **Theme preference.** The preview starts in dark theme and remembers an explicit light or dark choice in the browser. Theme settings are independent of guest identity and game state.
 
 Map semantic tokens to Tailwind so game modules inherit both themes. Verify contrast for the actual pairs, including disabled and focus treatments, when components are implemented. Do not use theme hue alone to represent roles, moves, or outcomes.
 
 ## Layout and components
+
+The foundation dashboard contains a responsive navigation shell, a platform hero, a planned game catalog and live connection status. Create Room and Join Room are disabled with an availability explanation. The controller and game illustrations are original SVGs authored for the dashboard. The room layouts below remain planned.
 
 - **Entry.** Show Create room and Join room as the main choices. An invitation opens the join form with the invitation already applied. Label code and nickname fields, keep valid entries after recoverable errors, and provide editable seat preference.
 - **Lobby.** Show host and participation roles, roster and ready status, game selection, invite controls, and eligibility guidance for Start. Move less common host actions into a labeled menu. A start button explains missing seats or readiness when unavailable.
