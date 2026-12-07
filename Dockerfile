@@ -7,7 +7,8 @@ RUN npm run build
 
 FROM golang:1.26-alpine AS backend
 WORKDIR /src
-COPY go.mod ./
+COPY go.mod go.sum ./
+RUN go mod download
 COPY cmd/ cmd/
 COPY internal/ internal/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ryevo ./cmd/ryevo
@@ -15,6 +16,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ryevo ./cmd/ryevo
 FROM scratch
 WORKDIR /app
 COPY --from=backend /out/ryevo /app/ryevo
+COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=frontend /src/web/dist/ /app/web/
 ENV RYEVO_ENV=production \
     RYEVO_HTTP_ADDR=:8080 \
