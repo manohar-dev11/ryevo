@@ -86,7 +86,7 @@ func (h *matchRoom) drain() {
 func (h *matchRoom) view(g matchGuest) Frame {
 	h.t.Helper()
 	frame, err := call(h.t.Context(), h.owner, func(s *state, now time.Time) (Frame, error) {
-		return s.snapshot(s.members[g.who.ID], now, s.memberViews()), nil
+		return s.snapshot(s.members[g.who.ID], now, s.memberViews(), nil), nil
 	})
 	if err != nil {
 		h.t.Fatalf("read snapshot: %v", err)

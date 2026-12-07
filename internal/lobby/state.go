@@ -145,7 +145,7 @@ func (owner *room) Apply(ctx context.Context, who guest.Session, peer *Peer, cmd
 			return struct{}{}, ErrUnavailable
 		}
 		if cmd.Type == "sync.request" {
-			frame := s.snapshot(m, now, s.memberViews())
+			frame := s.snapshot(m, now, s.memberViews(), nil)
 			frame.RequestID = cmd.RequestID
 			peer.Offer(frame)
 			return struct{}{}, nil
@@ -540,10 +540,22 @@ func (s *state) publish(now time.Time) {
 	}
 	s.revision++
 	views := s.memberViews()
+	var publicMatch *game.View
 	for _, m := range s.members {
-		if m.peer != nil && !m.peer.stopped() {
-			m.peer.Offer(s.snapshot(m, now, views))
+		if m.peer == nil || m.peer.stopped() {
+			continue
 		}
+		var projection *game.View
+		if s.match != nil && !s.match.HasSeat(m.id) {
+			if publicMatch == nil {
+				// A nil player produces the public projection. It is immutable for
+				// this revision and can be shared by all viewers without eligible seats.
+				view := s.match.View(now, "")
+				publicMatch = &view
+			}
+			projection = publicMatch
+		}
+		m.peer.Offer(s.snapshot(m, now, views, projection))
 	}
 }
 
@@ -571,11 +583,14 @@ func (s *state) memberViews() []MemberView {
 	return views
 }
 
-func (s *state) snapshot(viewer *member, now time.Time, members []MemberView) Frame {
+func (s *state) snapshot(viewer *member, now time.Time, members []MemberView, publicMatch *game.View) Frame {
 	room := &Snapshot{ID: s.owner.id, Phase: s.phase(), HostID: s.host, ViewerID: viewer.id, Settings: s.settings, Members: members}
 	if s.match != nil {
-		match := s.match.View(now, viewer.id)
-		room.Match = &match
+		room.Match = publicMatch
+		if room.Match == nil {
+			match := s.match.View(now, viewer.id)
+			room.Match = &match
+		}
 		room.CanSpectate = viewer.role == Player && viewer.id != s.host &&
 			s.match.AllowsActiveSpectating() && !s.full(Spectator)
 	}
