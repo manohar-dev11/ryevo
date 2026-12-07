@@ -137,6 +137,44 @@
   align-items: start;
 }
 
+.room-grid-full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.match-panel,
+.match-timers {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.match-timers {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.match-clock {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-clock time {
+  margin-inline-start: 6px;
+  font-weight: 700;
+}
+
+.match-panel > .room-button {
+  justify-self: start;
+}
+
+.match-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 .room-panel h2 span {
   font-size: 0.875rem;
   color: var(--muted);

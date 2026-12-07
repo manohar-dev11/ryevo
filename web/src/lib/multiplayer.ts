@@ -1,3 +1,12 @@
+import {
+  decodeMatch,
+  instant,
+  record,
+  type ClockSample,
+  type MatchSnapshot,
+  type RoomPhase,
+} from './match';
+
 export type Role = 'player' | 'spectator';
 
 export interface Guest {
@@ -9,13 +18,25 @@ export interface Guest {
 export interface GameOption {
   key: string;
   name: string;
+  minPlayers: number;
   maxPlayers: number;
+  playable: boolean;
+  options?: IntegerOption[];
+}
+
+interface IntegerOption {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  default: number;
 }
 
 export interface Settings {
   gameKey: string;
   playerLimit: number;
   spectatorLimit: number;
+  gameOptions?: Record<string, unknown>;
 }
 
 export interface RoomMember {
@@ -28,11 +49,23 @@ export interface RoomMember {
 
 export interface RoomSnapshot {
   id: string;
-  phase: 'lobby';
+  phase: RoomPhase;
   hostId: string;
   viewerId: string;
   settings: Settings;
   members: RoomMember[];
+  match?: MatchSnapshot;
+  canSpectate?: boolean;
+}
+
+export function readyToStart(room: RoomSnapshot, game: GameOption | undefined): boolean {
+  const players = room.members.filter((member) => member.role === 'player');
+  return (
+    !!game?.playable &&
+    players.length >= game.minPlayers &&
+    players.length <= Math.min(room.settings.playerLimit, game.maxPlayers) &&
+    players.every((player) => player.presence === 'connected' && player.ready)
+  );
 }
 
 export interface Invitation {
@@ -129,17 +162,13 @@ export function messageFor(err: unknown): string {
   return err instanceof MultiplayerError ? err.message : 'Could not reach Ryevo. Try again.';
 }
 
-function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
 interface SnapshotFrame {
   v: 1;
   type: 'room.snapshot';
   streamId: string;
   revision: number;
+  serverTime: string;
+  requestId?: string;
   room: RoomSnapshot;
 }
 
@@ -174,12 +203,23 @@ export function decodeFrame(text: string): Frame | undefined {
       !Number.isSafeInteger(frame.revision) ||
       frame.revision < 1 ||
       typeof room?.id !== 'string' ||
-      room.phase !== 'lobby' ||
+      (room.phase !== 'lobby' &&
+        room.phase !== 'starting' &&
+        room.phase !== 'active' &&
+        room.phase !== 'results') ||
+      !instant(frame.serverTime) ||
       typeof room.hostId !== 'string' ||
       typeof room.viewerId !== 'string' ||
       typeof settings?.gameKey !== 'string' ||
       typeof settings.playerLimit !== 'number' ||
+      !Number.isSafeInteger(settings.playerLimit) ||
+      settings.playerLimit < 1 ||
+      settings.playerLimit > 8 ||
       typeof settings.spectatorLimit !== 'number' ||
+      !Number.isSafeInteger(settings.spectatorLimit) ||
+      settings.spectatorLimit < 1 ||
+      settings.spectatorLimit + settings.playerLimit > 16 ||
+      (room.canSpectate !== undefined && typeof room.canSpectate !== 'boolean') ||
       !Array.isArray(room.members) ||
       room.members.length > 16
     )
@@ -205,21 +245,36 @@ export function decodeFrame(text: string): Frame | undefined {
         presence: member.presence,
       });
     }
+    const gameOptions = record(settings.gameOptions);
+    const match =
+      room.phase === 'lobby'
+        ? undefined
+        : decodeMatch(room.match, room.phase, room.id, settings.gameKey);
+    if (
+      (settings.gameOptions !== undefined && !gameOptions) ||
+      (room.phase === 'lobby' ? room.match !== undefined : !match)
+    )
+      return undefined;
     return {
       v: 1,
       type: 'room.snapshot',
       streamId: frame.streamId,
       revision: frame.revision,
+      serverTime: frame.serverTime,
+      requestId: typeof frame.requestId === 'string' ? frame.requestId : undefined,
       room: {
         id: room.id,
-        phase: 'lobby',
+        phase: room.phase,
         hostId: room.hostId,
         viewerId: room.viewerId,
         members,
+        match,
+        canSpectate: room.canSpectate,
         settings: {
           gameKey: settings.gameKey,
           playerLimit: settings.playerLimit,
           spectatorLimit: settings.spectatorLimit,
+          gameOptions,
         },
       },
     };
@@ -237,8 +292,9 @@ export function reconnectDelay(attempt: number, random = Math.random()): number 
 }
 
 export type LobbyView = {
-  status: 'connecting' | 'connected' | 'reconnecting' | 'closed';
+  status: 'connecting' | 'connected' | 'reconnecting' | 'syncing' | 'closed';
   room?: RoomSnapshot;
+  clock?: ClockSample;
   message?: string;
   retry?: boolean;
 };
@@ -253,7 +309,8 @@ export function connectLobby(
 ) {
   let socket: WebSocket | undefined;
   let snapshot: SnapshotFrame | undefined;
-  let previous: RoomSnapshot | undefined;
+  let previous: Pick<LobbyView, 'room' | 'clock'> = {};
+  let syncId: string | undefined;
   let timer: number | undefined;
   let snapshotTimer: number | undefined;
   let probe: AbortController | undefined;
@@ -267,7 +324,8 @@ export function connectLobby(
     probe?.abort();
     socket?.close();
     snapshot = undefined;
-    callbacks.view({ status: previous ? 'reconnecting' : 'connecting', room: previous });
+    syncId = undefined;
+    callbacks.view({ status: previous.room ? 'reconnecting' : 'connecting', ...previous });
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const active = new WebSocket(
       `${protocol}//${location.host}/ws/v1/rooms/${encodeURIComponent(roomId)}`,
@@ -277,12 +335,15 @@ export function connectLobby(
     snapshotTimer = window.setTimeout(() => {
       if (socket === active && !snapshot) active.close();
     }, 8_000);
-    let syncRequested = false;
-
     function sync() {
-      if (syncRequested || active.readyState !== WebSocket.OPEN) return;
-      syncRequested = true;
-      active.send(JSON.stringify({ v: 1, type: 'sync.request', requestId: crypto.randomUUID() }));
+      if (syncId || active.readyState !== WebSocket.OPEN) return;
+      syncId = crypto.randomUUID();
+      callbacks.view({ status: 'syncing', ...previous });
+      window.clearTimeout(snapshotTimer);
+      snapshotTimer = window.setTimeout(() => {
+        if (socket === active && syncId) active.close();
+      }, 8_000);
+      active.send(JSON.stringify({ v: 1, type: 'sync.request', requestId: syncId }));
     }
 
     active.onmessage = (event: MessageEvent) => {
@@ -293,18 +354,26 @@ export function connectLobby(
         return;
       }
       if (frame.type === 'room.snapshot') {
-        if (frame.room.id !== roomId || !newerSnapshot(snapshot, frame)) return;
-        syncRequested = false;
+        const synced =
+          !!syncId &&
+          frame.requestId === syncId &&
+          snapshot?.streamId === frame.streamId &&
+          snapshot.revision === frame.revision;
+        if (frame.room.id !== roomId || (!synced && !newerSnapshot(snapshot, frame))) return;
+        syncId = undefined;
         window.clearTimeout(snapshotTimer);
         attempts = 0;
         snapshot = frame;
-        previous = frame.room;
-        callbacks.view({ status: 'connected', room: previous });
+        previous = {
+          room: frame.room,
+          clock: { serverTime: Date.parse(frame.serverTime), receivedAt: performance.now() },
+        };
+        callbacks.view({ status: 'connected', ...previous });
       } else if (frame.type === 'command.accepted') {
         callbacks.accepted(frame.requestId);
       } else {
         callbacks.rejected(frame.error.message, frame.requestId);
-        if (frame.error.code === 'STALE_STATE') sync();
+        if (['STALE_STATE', 'STALE_ACTION', 'MATCH_MISMATCH'].includes(frame.error.code)) sync();
       }
     };
 
@@ -320,7 +389,7 @@ export function connectLobby(
         });
         return;
       }
-      callbacks.view({ status: 'reconnecting', room: previous });
+      callbacks.view({ status: 'reconnecting', ...previous });
       const check = new AbortController();
       probe = check;
       const timeout = window.setTimeout(() => check.abort(), 3000);
@@ -343,7 +412,7 @@ export function connectLobby(
   connect();
   return {
     send(type: string, payload: object) {
-      if (!snapshot || socket?.readyState !== WebSocket.OPEN) return undefined;
+      if (!snapshot || syncId || socket?.readyState !== WebSocket.OPEN) return undefined;
       const requestId = crypto.randomUUID();
       socket.send(
         JSON.stringify({

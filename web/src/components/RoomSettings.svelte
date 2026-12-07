@@ -16,28 +16,60 @@
   let gameKey = $state('');
   let playerLimit = $state<number | undefined>();
   let spectatorLimit = $state<number | undefined>();
-  let maxPlayers = $derived(games.find((game) => game.key === gameKey)?.maxPlayers ?? 2);
+  let gameValues = $state<Record<string, number | undefined>>({});
+  let selected = $derived(games.find((game) => game.key === gameKey));
+  let minPlayers = $derived(selected?.minPlayers ?? 1);
+  let maxPlayers = $derived(selected?.maxPlayers ?? 8);
   let savedGame = $derived(settings.gameKey);
   let savedPlayerLimit = $derived(settings.playerLimit);
   let savedSpectatorLimit = $derived(settings.spectatorLimit);
+  let savedOptions = $derived(JSON.stringify(settings.gameOptions ?? {}));
 
   $effect(() => {
     gameKey = savedGame;
     playerLimit = savedPlayerLimit;
     spectatorLimit = savedSpectatorLimit;
+    const values = JSON.parse(savedOptions) as Record<string, unknown>;
+    gameValues = Object.fromEntries(
+      Object.entries(values).filter(
+        (entry): entry is [string, number] => typeof entry[1] === 'number',
+      ),
+    );
   });
 
   function changeGame(event: Event) {
     const selected = (event.currentTarget as HTMLSelectElement).value;
     gameKey = selected;
-    const max = games.find((game) => game.key === selected)?.maxPlayers ?? 2;
-    playerLimit = Math.min(playerLimit ?? max, max);
+    const game = games.find((game) => game.key === selected);
+    const max = game?.maxPlayers ?? 8;
+    playerLimit = Math.min(Math.max(playerLimit ?? max, game?.minPlayers ?? 1), max);
+    spectatorLimit = Math.min(spectatorLimit ?? 8, 16 - playerLimit);
+    const values =
+      selected === savedGame ? (JSON.parse(savedOptions) as Record<string, unknown>) : {};
+    gameValues = Object.fromEntries(
+      (game?.options ?? []).map((option) => {
+        const value = values[option.key];
+        return [option.key, typeof value === 'number' ? value : option.default] as const;
+      }),
+    );
   }
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    if (playerLimit !== undefined && spectatorLimit !== undefined)
-      onSave({ gameKey, playerLimit, spectatorLimit });
+    if (playerLimit === undefined || spectatorLimit === undefined) return;
+    const gameOptions =
+      gameKey === savedGame ? (JSON.parse(savedOptions) as Record<string, unknown>) : {};
+    for (const option of selected?.options ?? []) {
+      const value = gameValues[option.key];
+      if (value === undefined) return;
+      gameOptions[option.key] = value;
+    }
+    onSave({
+      gameKey,
+      playerLimit,
+      spectatorLimit,
+      gameOptions: Object.keys(gameOptions).length ? gameOptions : undefined,
+    });
   }
 </script>
 
@@ -46,6 +78,7 @@
     <label>
       Game selection
       <select value={gameKey} onchange={changeGame}>
+        <option value="">Choose later</option>
         {#each games as game (game.key)}<option value={game.key}>{game.name}</option>{/each}
       </select>
     </label>
@@ -54,7 +87,7 @@
         Player limit <input
           type="number"
           bind:value={playerLimit}
-          min="2"
+          min={minPlayers}
           max={maxPlayers}
           required
         />
@@ -69,6 +102,19 @@
         />
       </label>
     </div>
+    {#each selected?.options ?? [] as option (option.key)}
+      <label>
+        {option.label}
+        <input
+          type="number"
+          bind:value={gameValues[option.key]}
+          min={option.min}
+          max={option.max}
+          step="1"
+          required
+        />
+      </label>
+    {/each}
     <button class="room-button primary" type="submit">Save room settings</button>
   </fieldset>
 </form>

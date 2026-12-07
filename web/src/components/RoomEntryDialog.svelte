@@ -130,6 +130,7 @@
       {#if mode === 'create'}
         <label>
           Game <select bind:value={gameKey}>
+            <option value="">Choose later</option>
             {#each games as game (game.key)}<option value={game.key}>{game.name}</option>{/each}
           </select>
         </label>
