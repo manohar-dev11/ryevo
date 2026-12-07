@@ -2,6 +2,7 @@ import { mount } from 'svelte';
 import App from './App.svelte';
 import { readTheme, themeKey } from './lib/theme';
 import './app.css';
+import './lobby.css';
 
 const target = document.getElementById('app');
 if (!target) throw new Error('Ryevo application root is missing.');

@@ -6,12 +6,23 @@ import tseslint from 'typescript-eslint';
 import svelteConfig from './svelte.config.js';
 
 export default defineConfig(
-  { ignores: ['dist/**', 'coverage/**', 'node_modules/**'] },
+  {
+    ignores: [
+      'dist/**',
+      'coverage/**',
+      'node_modules/**',
+      'test-results/**',
+      'playwright-report/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...svelte.configs.recommended,
-  { files: ['src/**/*'], languageOptions: { globals: globals.browser } },
-  { files: ['*.js', 'vite.config.ts'], languageOptions: { globals: globals.node } },
+  { files: ['src/**/*', 'e2e/**/*'], languageOptions: { globals: globals.browser } },
+  {
+    files: ['*.js', 'vite.config.ts', 'playwright.config.ts'],
+    languageOptions: { globals: globals.node },
+  },
   {
     files: ['**/*.svelte'],
     languageOptions: { parserOptions: { parser: tseslint.parser, svelteConfig } },
