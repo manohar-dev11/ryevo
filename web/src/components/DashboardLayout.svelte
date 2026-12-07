@@ -1,7 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import type { SoundSettings } from '../lib/sound';
   import type { Theme } from '../lib/theme';
   import Icon from './Icon.svelte';
+  import SoundControls from './SoundControls.svelte';
 
   type Status = 'loading' | 'connected' | 'disconnected' | 'error';
   let {
@@ -9,20 +11,18 @@
     theme,
     status,
     version,
+    sound,
     onThemeChange,
+    onSoundChange,
   }: {
     children: Snippet;
     theme: Theme;
     status: Status;
     version?: string;
+    sound: SoundSettings;
     onThemeChange: () => void;
+    onSoundChange: (sound: SoundSettings) => void;
   } = $props();
-
-  const shortcuts = [
-    { title: 'Home', href: '/#home', icon: 'home' },
-    { title: 'Discover', href: '/#discover', icon: 'grid' },
-    { title: 'Rooms', href: '/#rooms', icon: 'door' },
-  ] as const;
   const labels: Record<Status, string> = {
     loading: 'Connecting',
     connected: 'Service connected',
@@ -34,58 +34,43 @@
 
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div class="shell" id="home">
-  <aside class="sidebar">
-    <a class="wordmark" href="/#home" aria-label="Ryevo home">
-      <span class="brand-mark"><Icon name="logo" size={24} /></span>
-      <span>Ryevo<span class="brand-dot">.</span></span>
-    </a>
-    <nav class="nav-links" aria-label="Main navigation">
-      {#each shortcuts as shortcut (shortcut.href)}
-        <a href={shortcut.href} class:home-link={shortcut.icon === 'home'}>
-          <Icon name={shortcut.icon} size={19} />
-          <span>{shortcut.title}</span>
-        </a>
-      {/each}
-    </nav>
-    <div class="sidebar-foot">Multiplayer lobbies</div>
-  </aside>
-
-  <div class="workspace">
-    <header class="topbar">
-      <span class="breadcrumb">Overview</span>
-      <a class="wordmark mobile-brand" href="/#home" aria-label="Ryevo home">
-        <span class="brand-mark"><Icon name="logo" size={21} /></span>
-        <span>Ryevo<span class="brand-dot">.</span></span>
+  <header class="site-header">
+    <div class="topbar">
+      <a class="wordmark" href="/#home" aria-label="Ryevo home">
+        <img src="/favicon.svg" width="36" height="36" alt="" />
+        <span>Ryevo</span>
       </a>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="/#discover">Discover</a>
+        <a href="/#rooms">Rooms</a>
+      </nav>
       <div class="topbar-actions">
-        <span class="service-status" data-status={status} role="status">
-          <span class="status-dot"></span>{labels[status]}
-        </span>
-        <button class="theme-control" type="button" onclick={onThemeChange} aria-label={themeLabel}>
+        <SoundControls {sound} change={onSoundChange} />
+        <button
+          class="theme-control icon-control"
+          type="button"
+          onclick={onThemeChange}
+          aria-label={themeLabel}
+          title={themeLabel}
+        >
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
-          <span>{themeLabel}</span>
         </button>
       </div>
-    </header>
-    <nav class="mobile-nav nav-links" aria-label="Main navigation">
-      {#each shortcuts as shortcut (shortcut.href)}
-        <a href={shortcut.href} class:home-link={shortcut.icon === 'home'}>
-          <Icon name={shortcut.icon} size={17} />
-          <span>{shortcut.title}</span>
-        </a>
-      {/each}
-    </nav>
+    </div>
+  </header>
 
-    <main class="main-content" id="main-content" tabindex="-1">
-      {@render children()}
-    </main>
+  <main class="main-content" id="main-content" tabindex="-1">
+    {@render children()}
+  </main>
 
-    <footer class="site-footer">
-      <div>
-        <strong>Ryevo</strong>
-        {#if version}<span class="build-version">Build {version}</span>{/if}
-      </div>
-      <a href="#home">Back to top <Icon name="up" size={15} /></a>
-    </footer>
-  </div>
+  <footer class="site-footer">
+    <div>
+      <strong>Ryevo</strong>
+      {#if version}<span class="build-version">Build {version}</span>{/if}
+      <span class="service-status" data-status={status} role="status">
+        <span class="status-dot" aria-hidden="true"></span>{labels[status]}
+      </span>
+    </div>
+    <a href="#home">Back to top <Icon name="up" size={15} /></a>
+  </footer>
 </div>

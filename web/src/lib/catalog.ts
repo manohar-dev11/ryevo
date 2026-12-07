@@ -1,14 +1,27 @@
-import ticArt from '../assets/tic-tac-toe-cover.jpg';
-import connectArt from '../assets/four-in-a-row-cover.jpg';
-import triviaArt from '../assets/multiplayer-trivia-cover.jpg';
+import ticArt from '../assets/tic-tac-toe.svg';
+import connectArt from '../assets/connect-four.svg';
+import triviaArt from '../assets/trivia.svg';
 
-export const categories = ['All games', 'Board games', 'Trivia'] as const;
+export const categories = [
+  'All games',
+  'Board Games',
+  'Card Games',
+  'Party Games',
+  'Word and Puzzle Games',
+  'Social Deduction',
+  'Competitive Games',
+  'Entertainment',
+  'Backbench Classics',
+  'Ryevo Originals',
+] as const;
 export type Category = (typeof categories)[number];
 
 export interface Game {
   id: string;
   title: string;
   category: Exclude<Category, 'All games'>;
+  tags: readonly Exclude<Category, 'All games'>[];
+  searchTerms?: string;
   description: string;
   artwork: string;
   players: string;
@@ -20,7 +33,8 @@ export const games: readonly Game[] = [
   {
     id: 'tic-tac-toe',
     title: 'Tic-Tac-Toe',
-    category: 'Board games',
+    category: 'Board Games',
+    tags: ['Competitive Games', 'Backbench Classics'],
     description: 'Trade Xs and Os on a 3×3 board. Play a quick round or a best-of-five.',
     artwork: ticArt,
     players: '2 players',
@@ -34,7 +48,9 @@ export const games: readonly Game[] = [
   {
     id: 'connect-four',
     title: 'Four in a Row',
-    category: 'Board games',
+    category: 'Board Games',
+    tags: ['Competitive Games'],
+    searchTerms: 'Connect Four Connect 4',
     description: 'Drop a disc into one of seven columns and connect four before your rival.',
     artwork: connectArt,
     players: '2 players',
@@ -48,7 +64,9 @@ export const games: readonly Game[] = [
   {
     id: 'trivia',
     title: 'Multiplayer Trivia',
-    category: 'Trivia',
+    category: 'Party Games',
+    tags: ['Entertainment', 'Ryevo Originals'],
+    searchTerms: 'quiz',
     description: 'Lock in answers across eight categories. Correct answers earn a speed bonus.',
     artwork: triviaArt,
     players: '2–12 players',
@@ -61,8 +79,14 @@ export const games: readonly Game[] = [
   },
 ];
 
-export function gamesIn(category: Category): readonly Game[] {
-  return category === 'All games' ? games : games.filter((game) => game.category === category);
+export function gamesIn(category: Category, query = ''): readonly Game[] {
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  return games.filter((game) => {
+    if (category !== 'All games' && game.category !== category && !game.tags.includes(category))
+      return false;
+    const text = `${game.title} ${game.description} ${game.searchTerms ?? ''}`.toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
 }
 
 export function gameFor(id: string | undefined): Game | undefined {

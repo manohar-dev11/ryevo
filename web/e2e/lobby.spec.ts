@@ -11,6 +11,14 @@ test('independent guests can manage, reconnect to, and leave a live lobby', asyn
   });
   const watcherContext = await browser.newContext({ baseURL });
   try {
+    await hostContext.addInitScript(() => {
+      const clipboard = {
+        writeText: async (value: string) => {
+          document.documentElement.dataset.testClipboard = value;
+        },
+      };
+      Object.defineProperty(navigator, 'clipboard', { value: clipboard });
+    });
     await playerContext.addInitScript(() => {
       const NativeSocket = window.WebSocket;
       window.WebSocket = class extends NativeSocket {
@@ -18,6 +26,16 @@ test('independent guests can manage, reconnect to, and leave a live lobby', asyn
           super(url, protocols);
           if (String(url).includes('/ws/v1/rooms/')) {
             (window as Window & { testRoomSocket?: WebSocket }).testRoomSocket = this;
+            this.addEventListener('message', (event: MessageEvent<string>) => {
+              const flags = document.documentElement.dataset;
+              if (
+                flags.testSkipAck === 'yes' &&
+                JSON.parse(event.data).type === 'command.accepted'
+              ) {
+                delete flags.testSkipAck;
+                event.stopImmediatePropagation();
+              }
+            });
           }
         }
       };
@@ -37,6 +55,22 @@ test('independent guests can manage, reconnect to, and leave a live lobby', asyn
     await expect(host.getByText('Spectate & Host', { exact: true })).toBeVisible();
     const invite = await host.getByLabel('Invitation link', { exact: true }).inputValue();
     const code = await host.getByLabel('Room code', { exact: true }).inputValue();
+    await host.getByRole('button', { name: 'Copy room code', exact: true }).click();
+    await expect(host.getByText('Room code copied.')).toBeVisible();
+    expect(
+      await host.evaluate(
+        (expected) => document.documentElement.dataset.testClipboard === expected,
+        code,
+      ),
+    ).toBe(true);
+    await host.getByRole('button', { name: 'Copy invitation link', exact: true }).click();
+    await expect(host.getByText('Invitation link copied.')).toBeVisible();
+    expect(
+      await host.evaluate(
+        (expected) => document.documentElement.dataset.testClipboard === expected,
+        invite,
+      ),
+    ).toBe(true);
 
     await player.goto(invite);
     const join = player.getByRole('dialog');
@@ -68,8 +102,14 @@ test('independent guests can manage, reconnect to, and leave a live lobby', asyn
     await player.getByRole('button', { name: 'Switch to spectator' }).click();
     await expect(host.getByRole('heading', { name: 'Players 0/4' })).toBeVisible();
     await player.getByRole('button', { name: 'Switch to player' }).click();
+    await expect(player.getByRole('button', { name: 'Mark ready', exact: true })).toBeEnabled();
+    await player.evaluate(() => {
+      document.documentElement.dataset.testSkipAck = 'yes';
+    });
     await player.getByRole('button', { name: 'Mark ready', exact: true }).click();
     await expect(host.getByText('Connected · Ready', { exact: true })).toBeVisible();
+    await expect(player.getByRole('alert')).toContainText('The room did not confirm the action.');
+    await expect(player.getByRole('button', { name: 'Mark not ready' })).toBeEnabled();
 
     let release = () => {};
     const gate = new Promise<void>((resolve) => {
@@ -91,6 +131,13 @@ test('independent guests can manage, reconnect to, and leave a live lobby', asyn
     } finally {
       release();
     }
+    await expect(player.getByText('Room connected', { exact: true })).toBeVisible();
+    await playerContext.setOffline(true);
+    await expect(
+      player.getByText('You’re offline. Ryevo will reconnect when your network returns.'),
+    ).toBeVisible();
+    await expect(player.getByRole('button', { name: 'Mark not ready' })).toBeDisabled();
+    await playerContext.setOffline(false);
     await expect(player.getByText('Room connected', { exact: true })).toBeVisible();
     await player.reload();
     await expect(player.getByRole('button', { name: 'Mark not ready' })).toBeVisible();

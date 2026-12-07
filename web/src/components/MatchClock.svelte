@@ -1,10 +1,24 @@
 <script lang="ts">
   import { secondsRemaining, type ClockSample, type MatchTimer } from '../lib/match';
 
-  let { timer, clock }: { timer: MatchTimer; clock: ClockSample } = $props();
+  let {
+    timer,
+    clock,
+    duration,
+    warn,
+  }: {
+    timer: MatchTimer;
+    clock: ClockSample;
+    duration?: number;
+    warn?: () => void;
+  } = $props();
   let now = $state(performance.now());
   let seconds = $derived(secondsRemaining(timer.deadline, clock, now));
   let display = $derived(`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+  let nearEnd = $derived(
+    (timer.kind === 'round' || timer.kind === 'turn') && seconds > 0 && seconds <= 5,
+  );
+  let warned = $state(false);
   const labels = {
     countdown: 'Starts in',
     turn: 'Turn time left',
@@ -20,13 +34,30 @@
     const interval = window.setInterval(tick, 250);
     return () => window.clearInterval(interval);
   });
+
+  $effect(() => {
+    if (warn && nearEnd && !warned) {
+      warned = true;
+      warn();
+    }
+  });
 </script>
 
-<span class="match-clock" role="timer" aria-label={`${labels[timer.kind]} ${seconds} seconds`}>
-  {labels[timer.kind]} <time datetime={timer.deadline}>{display}</time>
-</span>
+<div class="clock-panel" class:near-end={nearEnd}>
+  <span class="match-clock" role="timer" aria-label={`${labels[timer.kind]} ${seconds} seconds`}>
+    {labels[timer.kind]} <time datetime={timer.deadline}>{display}</time>
+  </span>
+  {#if duration}
+    <progress
+      class="timer-meter"
+      max={duration}
+      value={Math.min(duration, seconds)}
+      aria-hidden="true"
+    ></progress>
+  {/if}
+</div>
 {#if timer.kind === 'round'}
   <span class="sr-only" role="status">
-    {seconds > 0 && seconds <= 5 ? 'Five seconds or less to answer.' : ''}
+    {nearEnd ? 'Five seconds or less to answer.' : ''}
   </span>
 {/if}

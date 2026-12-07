@@ -5,7 +5,6 @@
     createRoom,
     currentGuest,
     joinRoom,
-    listGames,
     messageFor,
     MultiplayerError,
     type GameOption,
@@ -17,6 +16,7 @@
     mode,
     initialGameKey = 'tic-tac-toe',
     inviteToken,
+    games,
     alphaAccessRequired = false,
     onDismiss,
     onJoined,
@@ -24,6 +24,7 @@
     mode: 'create' | 'join';
     initialGameKey?: string;
     inviteToken?: string;
+    games: GameOption[];
     alphaAccessRequired?: boolean;
     onDismiss: () => void;
     onJoined: (roomId: string) => void;
@@ -31,7 +32,6 @@
 
   let dialog: HTMLDialogElement;
   let guest = $state<Guest | null>(null);
-  let games = $state<GameOption[]>([]);
   let loading = $state(true);
   let unavailable = $state(false);
   let busy = $state(false);
@@ -46,10 +46,15 @@
   let createKey: { signature: string; id: string } | undefined;
 
   onMount(() => {
+    const previousFocus = document.activeElement;
     gameKey = initialGameKey;
     dialog.showModal();
     void load();
-    return () => request?.abort();
+    return () => {
+      request?.abort();
+      dialog.close();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
+    };
   });
 
   async function load() {
@@ -60,10 +65,7 @@
     unavailable = false;
     error = '';
     try {
-      [guest, games] = await Promise.all([
-        currentGuest(task.signal),
-        mode === 'create' ? listGames(task.signal) : Promise.resolve([]),
-      ]);
+      guest = await currentGuest(task.signal);
     } catch (err) {
       if (!task.signal.aborted) {
         error = messageFor(err);
@@ -96,7 +98,10 @@
     } catch (err) {
       if (task.signal.aborted) return;
       if (err instanceof MultiplayerError) {
-        if (err.status === 401) guest = null;
+        if (err.status === 401) {
+          displayName = guest?.displayName ?? displayName;
+          guest = null;
+        }
         if (err.code === 'ALPHA_ACCESS_REQUIRED') {
           needsAlphaCode = true;
           alphaCode = '';
@@ -125,7 +130,7 @@
     </button>
   </header>
   {#if loading}
-    <p role="status">Checking your guest session…</p>
+    <p class="loading-state" role="status">Checking your guest session…</p>
   {:else if unavailable}
     <p role="alert">{error}</p>
     <button type="button" class="room-button" onclick={load}>Retry</button>
@@ -182,7 +187,7 @@
         </select>
       </label>
       {#if error}<p class="room-error" role="alert">{error}</p>{/if}
-      <button class="room-button primary" type="submit" disabled={busy}>
+      <button class="room-button primary" type="submit" disabled={busy} aria-busy={busy}>
         {busy ? 'Working…' : mode === 'create' ? 'Create room' : 'Join room'}
       </button>
     </form>

@@ -5,6 +5,7 @@
   import type { ClockSample, MatchSnapshot, RoomPhase } from '../lib/match';
   import type { RoomMember } from '../lib/multiplayer';
   import type { Cue } from '../lib/sound';
+  import '../games.css';
 
   let {
     phase,
@@ -13,6 +14,8 @@
     viewer,
     isHost,
     canCommand,
+    online,
+    gameOptions,
     canRematch,
     canSpectate,
     playSound,
@@ -24,6 +27,8 @@
     viewer: RoomMember;
     isHost: boolean;
     canCommand: boolean;
+    online: boolean;
+    gameOptions?: Record<string, unknown>;
     canRematch: boolean;
     canSpectate: boolean;
     playSound: (cue: Cue) => void;
@@ -40,9 +45,27 @@
   let previousPhase: RoomPhase | undefined;
 
   $effect(() => {
-    if (previousPhase && previousPhase !== 'results' && phase === 'results') playSound('finish');
+    if (online && previousPhase && previousPhase !== 'results' && phase === 'results') {
+      const result = match.result;
+      const played = result?.participants.some((entry) => entry.memberId === viewer.id);
+      if (!played || !result?.winners.length) playSound('finish');
+      else playSound(result.winners.includes(viewer.id) ? 'victory' : 'defeat');
+    }
     previousPhase = phase;
   });
+
+  function timerDuration(kind: NonNullable<MatchSnapshot['timer']>['kind']) {
+    const keys = {
+      turn: 'turnSeconds',
+      round: 'questionSeconds',
+      reveal: 'revealSeconds',
+      intermission: 'intermissionSeconds',
+    } as const;
+    if (kind === 'countdown') return 3;
+    if (!(kind in keys)) return undefined;
+    const value = gameOptions?.[keys[kind as keyof typeof keys]];
+    return typeof value === 'number' && value > 0 ? value : undefined;
+  }
 
   function play(action: object) {
     if (!canAct) return;
@@ -69,7 +92,16 @@
 
   {#if match.timer || match.endsBy}
     <div class="match-timers">
-      {#if match.timer}<MatchClock timer={match.timer} {clock} />{/if}
+      {#if match.timer}
+        {#key match.windowId}
+          <MatchClock
+            timer={match.timer}
+            {clock}
+            duration={timerDuration(match.timer.kind)}
+            warn={online ? () => playSound('warn') : undefined}
+          />
+        {/key}
+      {/if}
       {#if match.endsBy}<MatchClock
           timer={{ kind: 'match', deadline: match.endsBy }}
           {clock}
@@ -80,7 +112,7 @@
   {#if phase === 'active'}
     {#if component && match.projection}
       {#await component}
-        <p role="status">Loading game…</p>
+        <p class="loading-state" role="status">Loading game…</p>
       {:then Game}
         <Game
           {gameKey}
