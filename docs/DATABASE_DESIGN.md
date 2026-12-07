@@ -1,6 +1,6 @@
 # Database design
 
-Phase 2 applies the additive [guest sessions migration](../internal/guest/migrations/001_guest_sessions.sql) on SQLite and PostgreSQL. A unique HMAC verifier indexes the session and an expiry index supports periodic cleanup. Live rooms, memberships, invitations, and command receipts are owned in process and disappear with a restart. The checkpoint schema below is the design for future durability. [Phase 2 ADR](adr/0007-phase-2-lobby-persistence.md)
+The [guest sessions migration](../internal/guest/migrations/001_guest_sessions.sql) applies on SQLite and PostgreSQL. A unique HMAC verifier indexes the session and an expiry index supports periodic cleanup. Live rooms, memberships, invitations, match state, the current public result, and receipts are owned in process and disappear with a restart. The checkpoint schema below is the proposed design for future durability. [Phase 2 ADR](adr/0007-phase-2-lobby-persistence.md) · [Phase 3 ADR](adr/0008-phase-3-shared-game-engine.md)
 
 ## Persistence boundaries
 

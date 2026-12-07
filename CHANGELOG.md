@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Phase 3 · Shared multiplayer game engine
+
+- Added typed game registration and server-authoritative matches with countdown, timed action windows, reconnect, cancellation, rematches, and game switching.
+- Added per-player and spectator projections, replay protection, and individual and team results. Live matches and results stay with the room process.
+- Added the shared Svelte match layout, lazy game views, and internal Go and browser fixtures. The regular catalog continues to offer the Phase 2 lobby previews.
+- Documented the module contract, protocol, privacy boundaries, and workflow for adding production games in Phase 4.
+
 ## Unreleased · Phase 2 · Real-time multiplayer infrastructure
 
 - Added guest sessions with secure cookie verification, SQLite development storage, and PostgreSQL production storage.

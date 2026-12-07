@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"ryevo/internal/config"
+	"ryevo/internal/game"
 	"ryevo/internal/guest"
 	"ryevo/internal/httpapi"
 	"ryevo/internal/lobby"
@@ -40,7 +41,7 @@ func main() {
 	}
 	logger = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	err = run(ctx, cfg, logger)
+	err = run(ctx, cfg, logger, productionGames())
 	stop()
 	if err != nil {
 		logger.Error("server stopped with an error", "error", err)
@@ -48,7 +49,11 @@ func main() {
 	}
 }
 
-func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+func productionGames() *game.Registry {
+	return game.MustRegistry()
+}
+
+func run(ctx context.Context, cfg config.Config, logger *slog.Logger, games *game.Registry) error {
 	var assets fs.FS
 	if cfg.StaticDir != "" {
 		root, err := os.OpenRoot(cfg.StaticDir)
@@ -76,7 +81,7 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 			return errors.New("could not initialize guest storage; check the configured database and access")
 		}
 		defer sessions.Close()
-		rooms := lobby.NewRegistry(lobby.Options{Grace: cfg.Grace, Idle: cfg.RoomIdle})
+		rooms := lobby.NewRegistry(lobby.Options{Grace: cfg.Grace, Idle: cfg.RoomIdle, Games: games})
 		defer rooms.Close()
 		maintenance, stop := context.WithCancel(ctx)
 		defer stop()

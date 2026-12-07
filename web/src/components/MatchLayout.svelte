@@ -1,0 +1,163 @@
+<script lang="ts">
+  import MatchClock from './MatchClock.svelte';
+  import MatchResults from './MatchResults.svelte';
+  import { loadGameView } from '../games/registry';
+  import type { ClockSample, MatchSnapshot, RoomPhase } from '../lib/match';
+  import type { RoomMember } from '../lib/multiplayer';
+
+  let {
+    phase,
+    match,
+    clock,
+    viewer,
+    isHost,
+    canCommand,
+    canRematch,
+    canSpectate,
+    send,
+  }: {
+    phase: Exclude<RoomPhase, 'lobby'>;
+    match: MatchSnapshot;
+    clock: ClockSample;
+    viewer: RoomMember;
+    isHost: boolean;
+    canCommand: boolean;
+    canRematch: boolean;
+    canSpectate: boolean;
+    send: (type: string, payload?: object) => void;
+  } = $props();
+  let confirmEnd = $state(false);
+  let gameKey = $derived(match.gameKey);
+  let version = $derived(match.viewVersion);
+  let hasProjection = $derived(!!match.projection);
+  let component = $derived(
+    phase === 'active' && hasProjection ? loadGameView(gameKey, version) : undefined,
+  );
+  let canAct = $derived(canCommand && phase === 'active' && match.nextActionSequence !== undefined);
+
+  function play(action: object) {
+    if (!canAct) return;
+    send('game.act', {
+      matchId: match.id,
+      windowId: match.windowId,
+      actionSequence: match.nextActionSequence,
+      action,
+    });
+  }
+</script>
+
+<section class="room-panel match-panel" aria-labelledby="match-title">
+  <header>
+    <h2 id="match-title" aria-live="polite">
+      {phase === 'starting'
+        ? 'Match starting'
+        : phase === 'active'
+          ? 'Match in progress'
+          : 'Match results'}
+    </h2>
+    <p>{viewer.role === 'player' ? 'Player' : 'Spectator'}{isHost ? ' · Host' : ''}</p>
+  </header>
+
+  {#if match.timer || match.endsBy}
+    <div class="match-timers">
+      {#if match.timer}<MatchClock timer={match.timer} {clock} />{/if}
+      {#if match.endsBy}<MatchClock
+          timer={{ kind: 'match', deadline: match.endsBy }}
+          {clock}
+        />{/if}
+    </div>
+  {/if}
+
+  {#if phase === 'active'}
+    {#if component && match.projection}
+      {#await component}
+        <p role="status">Loading game…</p>
+      {:then Game}
+        <Game
+          projection={match.projection}
+          players={match.players}
+          viewerId={viewer.id}
+          {canAct}
+          submit={play}
+        />
+      {:catch}
+        <p role="alert">Could not load the game. Reload the page to reconnect.</p>
+      {/await}
+    {:else}
+      <p role="alert">The game view is unavailable. Reload the page to reconnect.</p>
+    {/if}
+  {:else if phase === 'results' && match.result}
+    <MatchResults result={match.result} />
+  {/if}
+
+  {#if phase === 'results'}
+    {#if viewer.role === 'player' || isHost}
+      <div class="room-actions-bar">
+        {#if viewer.role === 'player'}
+          <button
+            class="room-button primary"
+            type="button"
+            disabled={!canCommand}
+            onclick={() => send('room.set_ready', { ready: !viewer.ready })}
+          >
+            {viewer.ready ? 'Withdraw rematch readiness' : 'Ready for rematch'}
+          </button>
+        {/if}
+        {#if isHost}
+          <button
+            class="room-button primary"
+            type="button"
+            disabled={!canCommand || !canRematch}
+            onclick={() => send('room.rematch', { matchId: match.id })}
+          >
+            Rematch
+          </button>
+          <button
+            class="room-button"
+            type="button"
+            disabled={!canCommand}
+            onclick={() => send('room.return_to_lobby', { matchId: match.id })}
+          >
+            Return to lobby
+          </button>
+        {/if}
+      </div>
+      {#if isHost && !canRematch}<p>Players need to ready up for a rematch.</p>{/if}
+    {/if}
+  {:else if isHost}
+    {#if confirmEnd}
+      <p>End this match for everyone?</p>
+      <div class="room-actions-bar">
+        <button
+          class="room-button"
+          type="button"
+          disabled={!canCommand}
+          onclick={() => send('room.end_match', { matchId: match.id })}
+        >
+          End for everyone
+        </button>
+        <button class="room-button" type="button" onclick={() => (confirmEnd = false)}>
+          Keep playing
+        </button>
+      </div>
+    {:else}
+      <button
+        class="room-button"
+        type="button"
+        disabled={!canCommand}
+        onclick={() => (confirmEnd = true)}
+      >
+        End match
+      </button>
+    {/if}
+  {:else if canSpectate}
+    <button
+      class="room-button"
+      type="button"
+      disabled={!canCommand}
+      onclick={() => send('room.set_role', { role: 'spectator' })}
+    >
+      Give up seat and spectate
+    </button>
+  {/if}
+</section>

@@ -81,6 +81,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spectator-match-screenshots
+          path: web/test-results/**/spectator-*.png
+          if-no-files-found: error
 
   container:
     runs-on: ubuntu-latest

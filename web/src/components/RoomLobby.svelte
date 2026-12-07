@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import MatchLayout from './MatchLayout.svelte';
   import RoomSettings from './RoomSettings.svelte';
   import {
     connectLobby,
     listGames,
     messageFor,
+    readyToStart,
     roomInvitation,
     type GameOption,
     type Invitation,
@@ -26,9 +28,9 @@
   let isHost = $derived(!!room && room.hostId === room.viewerId);
   let canCommand = $derived(view.status === 'connected' && !pending);
   let canShare = $derived(isHost && view.status === 'connected');
-  let gameName = $derived(
-    games.find((game) => game.key === room?.settings.gameKey)?.name ?? room?.settings.gameKey,
-  );
+  let selected = $derived(games.find((game) => game.key === room?.settings.gameKey));
+  let gameName = $derived(selected?.name ?? room?.settings.gameKey);
+  let canStart = $derived(!!room && readyToStart(room, selected));
   let invitationURL = $derived(invite ? new URL(invite.inviteUrl, location.origin).href : '');
 
   onMount(() => {
@@ -94,8 +96,11 @@
 <section aria-labelledby="lobby-title" class="room-lobby">
   <header class="room-heading">
     <div>
-      <h1 id="lobby-title">Room lobby</h1>
-      {#if room}<p>Selected game: <strong>{gameName}</strong></p>{/if}
+      <h1 id="lobby-title">{room?.match ? gameName : 'Room lobby'}</h1>
+      {#if room?.phase === 'lobby'}
+        {#if gameName}<p>Selected game: <strong>{gameName}</strong></p>
+        {:else}<p>Waiting for a game selection</p>{/if}
+      {/if}
     </div>
     {#if room}<button
         type="button"
@@ -127,42 +132,77 @@
         ? 'Connecting to the room…'
         : view.status === 'reconnecting'
           ? 'Connection lost. Reconnecting automatically…'
-          : 'Room connected'}
+          : view.status === 'syncing'
+            ? 'Refreshing room state…'
+            : 'Room connected'}
     </p>
     {#if message}<p class="room-error" role="alert">{message}</p>{/if}
     {#if room && viewer}
-      <div class="room-actions-bar">
-        {#if viewer.role === 'player'}
+      {#if room.phase === 'lobby'}
+        <div class="room-actions-bar">
+          {#if viewer.role === 'player'}
+            <button
+              class="room-button primary"
+              type="button"
+              disabled={!canCommand}
+              onclick={() => send('room.set_ready', { ready: !viewer?.ready })}
+            >
+              {viewer.ready ? 'Mark not ready' : 'Mark ready'}
+            </button>
+          {/if}
           <button
-            class="room-button primary"
+            class="room-button"
             type="button"
             disabled={!canCommand}
-            onclick={() => send('room.set_ready', { ready: !viewer?.ready })}
+            onclick={() => {
+              if (isHost)
+                send('room.set_host_mode', {
+                  hostMode: viewer?.role === 'player' ? 'spectate' : 'play',
+                });
+              else
+                send('room.set_role', { role: viewer?.role === 'player' ? 'spectator' : 'player' });
+            }}
           >
-            {viewer.ready ? 'Mark not ready' : 'Mark ready'}
+            {viewer.role === 'player' ? 'Switch to spectator' : 'Switch to player'}
           </button>
-        {/if}
-        <button
-          class="room-button"
-          type="button"
-          disabled={!canCommand}
-          onclick={() => {
-            if (isHost)
-              send('room.set_host_mode', {
-                hostMode: viewer?.role === 'player' ? 'spectate' : 'play',
-              });
-            else
-              send('room.set_role', { role: viewer?.role === 'player' ? 'spectator' : 'player' });
-          }}
-        >
-          {viewer.role === 'player' ? 'Switch to spectator' : 'Switch to player'}
-        </button>
-        {#if isHost}<span class="room-host">
-            {viewer.role === 'player' ? 'Play & Host' : 'Spectate & Host'}
-          </span>{/if}
-      </div>
-      <div class="room-grid">
+          {#if isHost}<span class="room-host">
+              {viewer.role === 'player' ? 'Play & Host' : 'Spectate & Host'}
+            </span>{/if}
+          {#if isHost && selected?.playable}
+            <button
+              class="room-button primary"
+              type="button"
+              disabled={!canCommand || !canStart}
+              onclick={() => send('room.start_match')}
+            >
+              Start match
+            </button>
+            {#if !canStart}<p>
+                At least {selected.minPlayers} connected players are required. Every player must ready
+                up.
+              </p>{/if}
+          {:else if isHost && selected}
+            <p>Gameplay for this selection is coming soon.</p>
+          {/if}
+        </div>
+      {/if}
+      <div class="room-grid" class:room-grid-full={!isHost}>
         <div class="room-rosters">
+          {#if room.phase !== 'lobby' && room.match && view.clock}
+            {#key room.match.id}
+              <MatchLayout
+                phase={room.phase}
+                match={room.match}
+                clock={view.clock}
+                {viewer}
+                {isHost}
+                {canCommand}
+                canRematch={canStart}
+                canSpectate={room.canSpectate ?? false}
+                {send}
+              />
+            {/key}
+          {/if}
           {#each ['player', 'spectator'] as role (role)}
             {@const members = room.members.filter((member) => member.role === role)}
             <section class="room-panel" aria-label={role === 'player' ? 'Players' : 'Spectators'}>
@@ -191,7 +231,8 @@
                           ? 'Connected'
                           : member.presence === 'joining'
                             ? 'Joining'
-                            : 'Reconnecting'}{member.role === 'player'
+                            : 'Reconnecting'}{member.role === 'player' &&
+                        (room.phase === 'lobby' || room.phase === 'results')
                           ? member.ready
                             ? ' · Ready'
                             : ' · Not ready'
@@ -200,15 +241,18 @@
                     </div>
                     {#if isHost && member.id !== room.viewerId}
                       <div class="room-actions-bar">
-                        <button
-                          class="room-button small"
-                          type="button"
-                          aria-label={'Transfer host to ' + member.name}
-                          disabled={!canCommand || member.presence !== 'connected'}
-                          onclick={() => send('room.transfer_host', { targetMemberId: member.id })}
-                        >
-                          Make host
-                        </button>
+                        {#if room.phase === 'lobby'}
+                          <button
+                            class="room-button small"
+                            type="button"
+                            aria-label={'Transfer host to ' + member.name}
+                            disabled={!canCommand || member.presence !== 'connected'}
+                            onclick={() =>
+                              send('room.transfer_host', { targetMemberId: member.id })}
+                          >
+                            Make host
+                          </button>
+                        {/if}
                         <button
                           class="room-button small"
                           type="button"
@@ -253,9 +297,12 @@
                 </div>
               {:else}<p>Invitation details are available while connected.</p>{/if}
             </section>
-            <section class="room-panel" aria-label="Room settings">
-              <h2>Room settings</h2>
-              {#if games.length}<RoomSettings
+            <section
+              class="room-panel"
+              aria-label={room.phase === 'lobby' ? 'Room settings' : 'Room management'}
+            >
+              <h2>{room.phase === 'lobby' ? 'Room settings' : 'Room management'}</h2>
+              {#if room.phase === 'lobby' && games.length}<RoomSettings
                   settings={room.settings}
                   {games}
                   disabled={!canCommand}

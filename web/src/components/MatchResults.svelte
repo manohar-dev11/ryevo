@@ -1,0 +1,55 @@
+<script lang="ts">
+  import type { MatchResult } from '../lib/match';
+
+  let { result }: { result: MatchResult } = $props();
+  let standings = $derived([...result.participants].sort((a, b) => a.rank - b.rank));
+  let teams = $derived([...(result.teams ?? [])].sort((a, b) => a.rank - b.rank));
+  let winners = $derived(
+    standings.filter((entry) => result.winners.includes(entry.memberId)).map((entry) => entry.name),
+  );
+  const reasons: Record<MatchResult['reason'], string> = {
+    completed: '',
+    forfeit: 'A player forfeited their seat.',
+    match_timeout: 'The match reached its time limit.',
+    host_cancelled: 'The host ended the match.',
+    roster_changed: 'A player left before the match started.',
+    all_players_left: 'The match ran out of eligible players.',
+    engine_error: 'The game could not continue.',
+  };
+</script>
+
+{#if result.outcome === 'abandoned'}
+  <p>{reasons[result.reason]}</p>
+{:else}
+  {#if result.outcome === 'draw'}
+    <p>The match ended in a draw.</p>
+  {:else if result.winningTeams?.length}
+    <p>
+      Winning {result.winningTeams.length === 1 ? 'team' : 'teams'}
+      <strong>{result.winningTeams.join(', ')}</strong>
+    </p>
+  {:else if winners.length}
+    <p>{winners.length === 1 ? 'Winner' : 'Winners'} <strong>{winners.join(', ')}</strong></p>
+  {/if}
+  {#if reasons[result.reason]}<p>{reasons[result.reason]}</p>{/if}
+
+  {#if teams.length}
+    <h3>Teams</h3>
+    <ul class="room-members">
+      {#each teams as team (team.id)}
+        <li class="room-member">
+          <strong>Team {team.id}</strong> <span>Rank {team.rank} · {team.score} points</span>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+  <h3>Player scores</h3>
+  <ul class="room-members">
+    {#each standings as player (player.memberId)}
+      <li class="room-member">
+        <span><strong>{player.name}</strong>{player.team ? ` · Team ${player.team}` : ''}</span>
+        <span>Rank {player.rank} · {player.score} points</span>
+      </li>
+    {/each}
+  </ul>
+{/if}

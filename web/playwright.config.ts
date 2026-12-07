@@ -11,11 +11,13 @@ export default defineConfig({
   use: {
     baseURL: browserOrigin,
     browserName: 'chromium',
+    actionTimeout: 8_000,
     launchOptions: { executablePath: process.env.RYEVO_CHROME_PATH || undefined },
   },
   webServer: [
     {
-      command: 'go run -p 2 ./cmd/ryevo',
+      command:
+        'go test -p 2 -tags=ryevo_testgames -run "^TestBrowserGameServer$" -count=1 ./cmd/ryevo',
       cwd: fileURLToPath(new URL('..', import.meta.url)),
       url: `${backend}/ready`,
       reuseExistingServer: false,
@@ -24,12 +26,14 @@ export default defineConfig({
         RYEVO_ENV: 'test',
         RYEVO_SQLITE_PATH: ':memory:',
         RYEVO_DATABASE_URL: '',
+        RYEVO_SESSION_KEY: '',
+        RYEVO_STATIC_DIR: '',
         RYEVO_HTTP_ADDR: '127.0.0.1:18080',
         RYEVO_PUBLIC_ORIGIN: browserOrigin,
       },
     },
     {
-      command: 'npm run dev -- --port 15173',
+      command: 'npm run dev -- --mode e2e --port 15173 --strictPort --bypass-lock',
       url: browserOrigin,
       reuseExistingServer: false,
       env: { RYEVO_DEV_API_TARGET: backend },
