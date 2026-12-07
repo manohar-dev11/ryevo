@@ -1,5 +1,7 @@
 # Database design
 
+Phase 2 applies the additive [guest sessions migration](../internal/guest/migrations/001_guest_sessions.sql) on SQLite and PostgreSQL. A unique HMAC verifier indexes the session and an expiry index supports periodic cleanup. Live rooms, memberships, invitations, and command receipts are owned in process and disappear with a restart. The checkpoint schema below is the design for future durability. [Phase 2 ADR](adr/0007-phase-2-lobby-persistence.md)
+
 ## Persistence boundaries
 
 Use a separate SQLite file per local environment and test run. Use PostgreSQL with an application role and a separate migration role in production. Test both against the same repository contract. Persist state needed to reconstruct admitted rooms and their current match, record a result once, and acknowledge accepted mutations consistently. Connected sockets, outbound queues, timers, stream IDs, stream revisions, and transient presence live in the process. A checkpoint contains canonical private game state and server deadlines, independent of any connection or projected view.

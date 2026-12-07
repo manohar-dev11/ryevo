@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Phase 2 · Real-time multiplayer infrastructure
+
+- Added guest sessions with secure cookie verification, SQLite development storage, and PostgreSQL production storage.
+- Added private room creation, invitation admission, player and spectator seats, readiness, host transfer and removal, and expiry. A single room owner serializes updates and sends bounded WebSocket snapshots.
+- Added browser reconnect and refresh recovery, independent-context Playwright tests, and a responsive live lobby on the existing dashboard.
+
 ## Unreleased · Phase 1 · Application foundation
 
 - Added the Go service, environment configuration, request IDs, structured logging, panic recovery, graceful shutdown, and health, readiness, and platform information endpoints.
