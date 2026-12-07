@@ -1,7 +1,9 @@
 package config
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"log/slog"
@@ -13,18 +15,20 @@ import (
 )
 
 type Config struct {
-	Environment string
-	HTTPAddress string
-	LogLevel    slog.Level
-	Version     string
-	StaticDir   string
-	CORSOrigins []string
-	Origins     []string
-	SQLitePath  string
-	DatabaseURL string
-	SessionKey  []byte
-	Grace       time.Duration
-	RoomIdle    time.Duration
+	Environment     string
+	HTTPAddress     string
+	LogLevel        slog.Level
+	Version         string
+	StaticDir       string
+	CORSOrigins     []string
+	Origins         []string
+	PublicOrigin    string
+	SQLitePath      string
+	DatabaseURL     string
+	SessionKey      []byte
+	AlphaAccessCode string
+	Grace           time.Duration
+	RoomIdle        time.Duration
 }
 
 func Load(getenv func(string) string) (Config, error) {
@@ -33,22 +37,34 @@ func Load(getenv func(string) string) (Config, error) {
 		Version:     valueOr(getenv, "RYEVO_VERSION", "0.1.0-dev"),
 		StaticDir:   strings.TrimSpace(getenv("RYEVO_STATIC_DIR")),
 	}
-	defaultAddress := "127.0.0.1:8080"
+	onRender := getenv("RENDER") == "true"
+	if onRender && cfg.Environment != "production" {
+		return Config{}, fmt.Errorf("RYEVO_ENV must be production on Render")
+	}
+	defaultHost, defaultPort := "127.0.0.1", "8080"
 	switch cfg.Environment {
 	case "development", "test":
 	case "production":
-		defaultAddress = ":8080"
+		defaultHost = "0.0.0.0"
 		if cfg.StaticDir == "" {
 			return Config{}, fmt.Errorf("RYEVO_STATIC_DIR is required in production")
 		}
 	default:
 		return Config{}, fmt.Errorf("RYEVO_ENV must be development, test, or production")
 	}
-	cfg.HTTPAddress = valueOr(getenv, "RYEVO_HTTP_ADDR", defaultAddress)
+	if onRender {
+		defaultPort = "10000"
+	}
+	cfg.HTTPAddress = net.JoinHostPort(defaultHost, valueOr(getenv, "PORT", defaultPort))
+	addressSource := "PORT"
+	if override := strings.TrimSpace(getenv("RYEVO_HTTP_ADDR")); override != "" && !onRender {
+		cfg.HTTPAddress = override
+		addressSource = "RYEVO_HTTP_ADDR"
+	}
 	_, port, err := net.SplitHostPort(cfg.HTTPAddress)
 	portNumber, portErr := strconv.ParseUint(port, 10, 16)
 	if err != nil || portErr != nil || portNumber == 0 {
-		return Config{}, fmt.Errorf("RYEVO_HTTP_ADDR must be a listen address with a port from 1 to 65535")
+		return Config{}, fmt.Errorf("%s must select a listen port from 1 to 65535", addressSource)
 	}
 	level := strings.ToUpper(valueOr(getenv, "RYEVO_LOG_LEVEL", "INFO"))
 	switch level {
@@ -73,15 +89,19 @@ func Load(getenv func(string) string) (Config, error) {
 			cfg.CORSOrigins = append(cfg.CORSOrigins, origin)
 		}
 	}
-	if err := cfg.loadMultiplayer(getenv); err != nil {
+	if err := cfg.loadMultiplayer(getenv, onRender); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
 }
 
-func (cfg *Config) loadMultiplayer(getenv func(string) string) error {
+func (cfg *Config) loadMultiplayer(getenv func(string) string, onRender bool) error {
 	cfg.DatabaseURL = strings.TrimSpace(getenv("RYEVO_DATABASE_URL"))
+	alpha := strings.TrimSpace(getenv("RYEVO_ALPHA_ACCESS_CODE"))
 	if cfg.Environment == "production" && cfg.DatabaseURL == "" {
+		if onRender || alpha != "" {
+			return fmt.Errorf("RYEVO_DATABASE_URL is required for the private alpha")
+		}
 		return nil // The foundation image can still run as a dashboard preview.
 	}
 	if cfg.DatabaseURL != "" {
@@ -96,20 +116,29 @@ func (cfg *Config) loadMultiplayer(getenv func(string) string) error {
 		}
 		cfg.SQLitePath = valueOr(getenv, "RYEVO_SQLITE_PATH", fallback)
 	}
-	if origin := strings.TrimSpace(getenv("RYEVO_PUBLIC_ORIGIN")); origin != "" {
+	originName := "RYEVO_PUBLIC_ORIGIN"
+	origin := strings.TrimSpace(getenv(originName))
+	if origin == "" && onRender {
+		originName = "RENDER_EXTERNAL_URL"
+		origin = strings.TrimSpace(getenv(originName))
+	}
+	if origin != "" {
 		u, err := url.Parse(origin)
-		if err != nil || u.Hostname() == "" || u.User != nil || origin != u.Scheme+"://"+u.Host || strings.Contains(u.Host, "*") {
-			return fmt.Errorf("RYEVO_PUBLIC_ORIGIN must be an exact browser origin")
+		if err != nil || u.Hostname() == "" || u.User != nil || origin != u.Scheme+"://"+u.Host || strings.ContainsAny(u.Host, "*;,") {
+			return fmt.Errorf("%s must be an exact browser origin", originName)
 		}
 		if cfg.Environment == "production" && u.Scheme != "https" {
-			return fmt.Errorf("RYEVO_PUBLIC_ORIGIN must use HTTPS in production")
+			return fmt.Errorf("%s must use HTTPS in production", originName)
 		}
 		if cfg.Environment != "production" && (u.Scheme != "http" || !loopback(u.Hostname())) {
 			return fmt.Errorf("development and test origins must use loopback HTTP")
 		}
 		cfg.Origins = []string{origin}
+		if cfg.Environment == "production" {
+			cfg.PublicOrigin = origin
+		}
 	} else if cfg.Environment == "production" {
-		return fmt.Errorf("RYEVO_PUBLIC_ORIGIN is required for production multiplayer")
+		return fmt.Errorf("%s is required for production multiplayer", originName)
 	} else {
 		_, port, _ := net.SplitHostPort(cfg.HTTPAddress)
 		cfg.Origins = []string{"http://127.0.0.1:5173", "http://localhost:5173", "http://127.0.0.1:" + port, "http://localhost:" + port}
@@ -131,6 +160,19 @@ func (cfg *Config) loadMultiplayer(getenv func(string) string) error {
 	} else {
 		cfg.SessionKey = make([]byte, 32)
 		_, _ = rand.Read(cfg.SessionKey)
+	}
+	if alpha != "" {
+		decoded, err := base64.StdEncoding.Strict().DecodeString(alpha)
+		if err != nil || len(decoded) != 32 || base64.StdEncoding.EncodeToString(decoded) != alpha {
+			return fmt.Errorf("RYEVO_ALPHA_ACCESS_CODE must contain 32 base64-encoded bytes")
+		}
+		cfg.AlphaAccessCode = alpha
+		// Enabling, disabling, or rotating the gate changes which guest cookies
+		// can recover. The unprotected mode keeps its existing verifier format.
+		mac := hmac.New(sha256.New, cfg.SessionKey)
+		_, _ = mac.Write([]byte("ryevo/alpha-guest/v1\x00"))
+		_, _ = mac.Write(decoded)
+		cfg.SessionKey = mac.Sum(nil)
 	}
 	var err error
 	cfg.Grace, err = duration(getenv, "RYEVO_RECONNECT_GRACE", "60s", 250*time.Millisecond, 5*time.Minute)

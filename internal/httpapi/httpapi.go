@@ -38,17 +38,21 @@ func New(options Options) *App {
 	mux.HandleFunc("/health/live", health)
 	mux.HandleFunc("/ready", ready)
 	mux.HandleFunc("/health/ready", ready)
+	available := features{Multiplayer: options.Multiplayer != nil}
+	publicOrigin := ""
+	if options.Multiplayer != nil {
+		available.AlphaAccessRequired = options.Multiplayer.alphaAccessCode != ""
+		publicOrigin = options.Multiplayer.publicOrigin
+		options.Multiplayer.register(mux)
+	}
 	mux.HandleFunc("/api/v1/info", getOnly(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, info{
 			Name: "Ryevo", Tagline: "One room. Endless play.", Version: options.Version,
-			APIVersion: "v1", Features: features{Multiplayer: options.Multiplayer != nil},
+			APIVersion: "v1", Features: available,
 		})
 	}))
-	if options.Multiplayer != nil {
-		options.Multiplayer.register(mux)
-	}
 	mux.HandleFunc("/", staticFiles(options.Assets))
-	app.handler = withRequestLogAndRecovery(options.Logger, withCORS(options.CORSOrigins, mux))
+	app.handler = withRequestLogAndRecovery(options.Logger, withCORS(options.CORSOrigins, withPublicHTTPS(publicOrigin, mux)))
 	return app
 }
 
@@ -73,7 +77,8 @@ type info struct {
 }
 
 type features struct {
-	Multiplayer bool `json:"multiplayer"`
+	Multiplayer         bool `json:"multiplayer"`
+	AlphaAccessRequired bool `json:"alphaAccessRequired,omitempty"`
 }
 
 type errorBody struct {

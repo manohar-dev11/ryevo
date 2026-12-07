@@ -252,6 +252,8 @@
           mode={entry}
           {initialGameKey}
           {inviteToken}
+          alphaAccessRequired={connection.kind === 'connected' &&
+            connection.info.features.alphaAccessRequired === true}
           onDismiss={dismissEntry}
           onJoined={openRoom}
         />{/key}

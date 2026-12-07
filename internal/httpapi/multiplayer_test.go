@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -18,13 +19,14 @@ import (
 )
 
 const browserOrigin = "http://127.0.0.1:15173"
+const publicTestOrigin = "https://alpha.example.test"
 
 type roomFixture struct {
 	t    *testing.T
 	http *httptest.Server
 }
 
-func roomApp(t *testing.T, secure bool, games *game.Registry) *App {
+func roomApp(t *testing.T, options MultiplayerOptions, games *game.Registry) *App {
 	t.Helper()
 	store, err := guest.Open(context.Background(), ":memory:", "", make([]byte, 32))
 	if err != nil {
@@ -33,12 +35,12 @@ func roomApp(t *testing.T, secure bool, games *game.Registry) *App {
 	t.Cleanup(func() { _ = store.Close() })
 	roster := lobby.NewRegistry(lobby.Options{Grace: time.Minute, Idle: time.Hour, Countdown: 10 * time.Millisecond, Games: games})
 	t.Cleanup(roster.Close)
-	return New(Options{Logger: quietLogger(), Multiplayer: NewMultiplayer(store, roster, []string{browserOrigin}, secure)})
+	return New(Options{Logger: quietLogger(), Multiplayer: NewMultiplayer(store, roster, options)})
 }
 
 func newRoomFixture(t *testing.T, games *game.Registry) roomFixture {
 	t.Helper()
-	server := httptest.NewServer(roomApp(t, false, games))
+	server := httptest.NewServer(roomApp(t, MultiplayerOptions{Origins: []string{browserOrigin}}, games))
 	t.Cleanup(server.Close)
 	return roomFixture{t, server}
 }
@@ -138,14 +140,14 @@ func writeFrame(t *testing.T, conn *websocket.Conn, frame any) {
 }
 
 func TestGuestOriginAndProductionCookie(t *testing.T) {
-	app := roomApp(t, true, nil)
-	for _, origin := range []string{"", "http://evil.test", browserOrigin} {
+	app := roomApp(t, MultiplayerOptions{Origins: []string{publicTestOrigin}, PublicOrigin: publicTestOrigin}, nil)
+	for _, origin := range []string{"", "http://alpha.example.test", "https://alpha.example.test.evil.test", publicTestOrigin} {
 		req := httptest.NewRequest("POST", "/api/v1/guest/sessions", strings.NewReader(`{"displayName":"Host"}`))
 		req.Header.Set("Origin", origin)
 		req.Header.Set("Content-Type", "application/json")
 		res := httptest.NewRecorder()
 		app.ServeHTTP(res, req)
-		if origin != browserOrigin {
+		if origin != publicTestOrigin {
 			if res.Code != http.StatusForbidden || len(res.Result().Cookies()) > 0 {
 				t.Fatal("cross-origin session accepted")
 			}
@@ -153,7 +155,7 @@ func TestGuestOriginAndProductionCookie(t *testing.T) {
 		}
 		cookies := res.Result().Cookies()
 		if res.Code != http.StatusCreated || len(cookies) != 1 || cookies[0].Name != "__Host-ryevo_session" || !cookies[0].Secure ||
-			!cookies[0].HttpOnly || cookies[0].Domain != "" || cookies[0].SameSite != http.SameSiteLaxMode {
+			!cookies[0].HttpOnly || cookies[0].Path != "/" || cookies[0].Domain != "" || cookies[0].SameSite != http.SameSiteLaxMode {
 			t.Fatal("invalid production cookie")
 		}
 		get := httptest.NewRequest("GET", "/api/v1/guest/session", nil)
@@ -162,6 +164,85 @@ func TestGuestOriginAndProductionCookie(t *testing.T) {
 		app.ServeHTTP(recovered, get)
 		if recovered.Code != 200 || recovered.Body.String() != res.Body.String() {
 			t.Fatal("guest identity changed on reload")
+		}
+	}
+}
+
+func TestPrivateAlphaEnrollmentAndInvitations(t *testing.T) {
+	const code = "local-fixture-code"
+	app := roomApp(t, MultiplayerOptions{
+		Origins: []string{publicTestOrigin}, PublicOrigin: publicTestOrigin, AlphaAccessCode: code,
+	}, nil)
+	request := func(method, path, body string, cookie *http.Cookie, attempt int) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, "http://internal.example.test"+path, strings.NewReader(body))
+		r.Header.Set("Origin", publicTestOrigin)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Idempotency-Key", "alpha-room-retry")
+		r.Header.Set("X-Forwarded-For", fmt.Sprintf("198.51.100.%d", attempt))
+		r.Header.Set("X-Forwarded-Host", "untrusted.example.test")
+		if cookie != nil {
+			r.AddCookie(cookie)
+		}
+		w := httptest.NewRecorder()
+		app.ServeHTTP(w, r)
+		return w
+	}
+	info := request("GET", "/api/v1/info", "", nil, 0)
+	if info.Code != 200 || !strings.Contains(info.Body.String(), `"alphaAccessRequired":true`) || strings.Contains(info.Body.String(), code) ||
+		info.Header().Get("Strict-Transport-Security") != "max-age=31536000" ||
+		!strings.Contains(info.Header().Get("Content-Security-Policy"), "connect-src 'self' wss://alpha.example.test") {
+		t.Fatal("public metadata or HTTPS headers for the alpha are incorrect")
+	}
+	for i := range 12 {
+		result := request("POST", "/api/v1/guest/sessions", `{"displayName":"Visitor","alphaCode":"wrong"}`, nil, i)
+		if result.Code != 403 || !strings.Contains(result.Body.String(), "ALPHA_ACCESS_REQUIRED") || len(result.Result().Cookies()) != 0 {
+			t.Fatal("incorrect code did not block enrollment")
+		}
+	}
+	flood := request("POST", "/api/v1/guest/sessions", `{"displayName":"Visitor"}`, nil, 12)
+	if flood.Code != 429 || flood.Header().Get("Retry-After") != "60" {
+		t.Fatal("changing the forwarded peer bypassed the failed-enrollment limit")
+	}
+	guest := request("POST", "/api/v1/guest/sessions", `{"displayName":"Host","alphaCode":"`+code+`"}`, nil, 0)
+	cookies := guest.Result().Cookies()
+	if guest.Code != 201 || len(cookies) != 1 {
+		t.Fatal("valid enrollment did not create a guest")
+	}
+	cookie := cookies[0]
+	recovered := request("POST", "/api/v1/guest/sessions", `{"displayName":"Host"}`, cookie, 0)
+	if recovered.Code != 200 || recovered.Body.String() != guest.Body.String() {
+		t.Fatal("an enrolled guest could not recover without the code")
+	}
+	create := request("POST", "/api/v1/rooms", `{"gameKey":"tic-tac-toe","hostMode":"play"}`, cookie, 0)
+	var room lobby.Admission
+	if create.Code != 201 || json.Unmarshal(create.Body.Bytes(), &room) != nil || room.Invite == nil ||
+		!strings.HasPrefix(room.Invite.URL, publicTestOrigin+"/join#invite=") {
+		t.Fatal("created invitation did not use the canonical HTTPS origin")
+	}
+	retry := request("POST", "/api/v1/rooms", `{"gameKey":"tic-tac-toe","hostMode":"play"}`, cookie, 0)
+	if retry.Code != 200 || retry.Body.String() != create.Body.String() {
+		t.Fatal("idempotent creation changed the invitation")
+	}
+	get := request("GET", "/api/v1/rooms/"+room.RoomID+"/invitation", "", cookie, 0)
+	var fetched lobby.Invite
+	if get.Code != 200 || json.Unmarshal(get.Body.Bytes(), &fetched) != nil || fetched != *room.Invite {
+		t.Fatal("subsequent invitation did not match the original")
+	}
+	join := request("POST", "/api/v1/rooms/join", `{"roomCode":"`+room.Invite.Code+`","role":"spectator"}`, nil, 0)
+	if join.Code != 401 {
+		t.Fatal("an invitation bypassed guest enrollment")
+	}
+}
+
+func TestProductionSessionLookupsAreRateLimited(t *testing.T) {
+	app := roomApp(t, MultiplayerOptions{Origins: []string{publicTestOrigin}, PublicOrigin: publicTestOrigin}, nil)
+	for i := range 361 {
+		req := httptest.NewRequest("GET", "/api/v1/guest/session", nil)
+		req.AddCookie(&http.Cookie{Name: "__Host-ryevo_session", Value: strings.Repeat("A", 43)})
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if i < 360 && res.Code != 401 || i == 360 && res.Code != 429 {
+			t.Fatalf("guest lookup %d returned %d", i+1, res.Code)
 		}
 	}
 }
