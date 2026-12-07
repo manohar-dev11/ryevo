@@ -2,6 +2,8 @@ import {
   decodeMatch,
   instant,
   record,
+  maxGamePlayers,
+  roomCapacity,
   type ClockSample,
   type MatchSnapshot,
   type RoomPhase,
@@ -30,6 +32,7 @@ interface IntegerOption {
   min: number;
   max: number;
   default: number;
+  choices?: { value: number; label: string }[];
 }
 
 export interface Settings {
@@ -214,14 +217,14 @@ export function decodeFrame(text: string): Frame | undefined {
       typeof settings.playerLimit !== 'number' ||
       !Number.isSafeInteger(settings.playerLimit) ||
       settings.playerLimit < 1 ||
-      settings.playerLimit > 8 ||
+      settings.playerLimit > maxGamePlayers ||
       typeof settings.spectatorLimit !== 'number' ||
       !Number.isSafeInteger(settings.spectatorLimit) ||
       settings.spectatorLimit < 1 ||
-      settings.spectatorLimit + settings.playerLimit > 16 ||
+      settings.spectatorLimit + settings.playerLimit > roomCapacity ||
       (room.canSpectate !== undefined && typeof room.canSpectate !== 'boolean') ||
       !Array.isArray(room.members) ||
-      room.members.length > 16
+      room.members.length > roomCapacity
     )
       return undefined;
     const members: RoomMember[] = [];

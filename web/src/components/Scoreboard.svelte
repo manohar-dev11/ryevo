@@ -1,0 +1,42 @@
+<script lang="ts">
+  import type { Standing } from '../lib/match';
+
+  let {
+    standings,
+    unit = 'points',
+    earned,
+  }: {
+    standings: Standing[];
+    unit?: string;
+    earned?: Record<string, number>;
+  } = $props();
+
+  let ranked = $derived(
+    [...standings].sort(
+      (a, b) => (a.rank || Number.MAX_SAFE_INTEGER) - (b.rank || Number.MAX_SAFE_INTEGER),
+    ),
+  );
+  let singular = $derived(unit === 'round wins' ? 'round win' : 'point');
+</script>
+
+<ol class="score-board">
+  {#each ranked as player (player.memberId)}
+    <li>
+      <span class="score-rank" aria-label={player.rank ? `Rank ${player.rank}` : 'Unranked'}>
+        {player.rank || '–'}
+      </span>
+      <span class="score-name">
+        <strong>{player.name}</strong>
+        {#if player.team}<span>Team {player.team}</span>{/if}
+        {#if player.forfeited}<span>Forfeited</span>{/if}
+      </span>
+      <span class="score-points">
+        <strong>{player.score}</strong>
+        {player.score === 1 ? singular : unit}
+        {#if earned}<span class="score-earned">
+            +{earned[player.memberId] ?? 0} this round
+          </span>{/if}
+      </span>
+    </li>
+  {/each}
+</ol>

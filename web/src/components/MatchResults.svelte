@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { MatchResult } from '../lib/match';
+  import Scoreboard from './Scoreboard.svelte';
 
   let { result }: { result: MatchResult } = $props();
-  let standings = $derived([...result.participants].sort((a, b) => a.rank - b.rank));
+  let standings = $derived(result.participants);
   let teams = $derived([...(result.teams ?? [])].sort((a, b) => a.rank - b.rank));
   let winners = $derived(
     standings.filter((entry) => result.winners.includes(entry.memberId)).map((entry) => entry.name),
@@ -43,13 +44,25 @@
       {/each}
     </ul>
   {/if}
+  {#if result.gameId === 'trivia'}
+    <ol class="game-podium" aria-label="Final podium">
+      {#each [1, 2, 3] as rank (rank)}
+        {@const ranked = standings.filter((player) => player.rank === rank)}
+        {#if ranked.length}
+          <li data-rank={rank}>
+            <span>Rank {rank}</span><strong>
+              {ranked.map((player) => player.name).join(', ')}
+            </strong><span>{ranked[0].score} points</span>
+          </li>
+        {/if}
+      {/each}
+    </ol>
+  {/if}
   <h3>Player scores</h3>
-  <ul class="room-members">
-    {#each standings as player (player.memberId)}
-      <li class="room-member">
-        <span><strong>{player.name}</strong>{player.team ? ` · Team ${player.team}` : ''}</span>
-        <span>Rank {player.rank} · {player.score} points</span>
-      </li>
-    {/each}
-  </ul>
+  <Scoreboard
+    {standings}
+    unit={result.gameId === 'tic-tac-toe' || result.gameId === 'connect-four'
+      ? 'round wins'
+      : 'points'}
+  />
 {/if}

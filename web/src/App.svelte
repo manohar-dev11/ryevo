@@ -3,11 +3,13 @@
   import HeroArtwork from './assets/controller.svg';
   import DashboardLayout from './components/DashboardLayout.svelte';
   import GameCard from './components/GameCard.svelte';
+  import GameGuide from './components/GameGuide.svelte';
   import Icon from './components/Icon.svelte';
   import RoomEntryDialog from './components/RoomEntryDialog.svelte';
   import RoomLobby from './components/RoomLobby.svelte';
   import { getPlatformInfo, PlatformError, type PlatformInfo } from './lib/api';
-  import { categories, gamesIn, type Category } from './lib/catalog';
+  import { categories, gamesIn, type Category, type Game } from './lib/catalog';
+  import { listGames, type GameOption } from './lib/multiplayer';
   import { themeKey, toggleTheme, type Theme } from './lib/theme';
 
   type Connection =
@@ -23,10 +25,34 @@
   let activeRequest: AbortController | undefined;
   let roomId = $state<string>();
   let entry = $state<'create' | 'join'>();
+  let initialGameKey = $state('tic-tac-toe');
+  let guide = $state<Game>();
+  let liveGames = $state<GameOption[]>([]);
   let inviteToken = $state<string>();
   let multiplayer = $derived(
     connection.kind === 'connected' && connection.info.features.multiplayer,
   );
+
+  $effect(() => {
+    if (!multiplayer) {
+      liveGames = [];
+      return;
+    }
+    const request = new AbortController();
+    void listGames(request.signal)
+      .then((catalog) => {
+        if (!request.signal.aborted) liveGames = catalog;
+      })
+      .catch(() => {
+        if (!request.signal.aborted) liveGames = [];
+      });
+    return () => request.abort();
+  });
+
+  function create(gameKey = 'tic-tac-toe') {
+    initialGameKey = gameKey;
+    entry = 'create';
+  }
 
   onMount(() => {
     theme = initialTheme;
@@ -157,7 +183,7 @@
               type="button"
               class="create-button"
               disabled={!multiplayer}
-              onclick={() => (entry = 'create')}
+              onclick={() => create()}
               aria-describedby="room-availability"
             >
               <Icon name="plus" size={19} /> Create Room
@@ -192,7 +218,7 @@
     <section class="discover" id="discover" aria-labelledby="discover-title">
       <div class="discover-heading">
         <h2 id="discover-title">Discover games</h2>
-        <p>Browse the games planned for launch.</p>
+        <p>Pick a game to start a private room.</p>
       </div>
       <div class="category-filters" role="group" aria-label="Game categories">
         {#each categories as option (option)}
@@ -208,17 +234,28 @@
       <h3 class="featured-title" id="featured-title">Featured games</h3>
       <ul class="game-grid" aria-labelledby="featured-title">
         {#each shownGames as game (game.id)}
-          <li><GameCard {game} /></li>
+          {@const availability = liveGames.find((item) => item.key === game.id)}
+          <li>
+            <GameCard
+              {game}
+              playable={multiplayer && !!availability?.playable}
+              upcoming={multiplayer && liveGames.length > 0 && !availability?.playable}
+              play={() => create(game.id)}
+              guide={() => (guide = game)}
+            />
+          </li>
         {/each}
       </ul>
     </section>
     {#if entry}
       {#key entry}<RoomEntryDialog
           mode={entry}
+          {initialGameKey}
           {inviteToken}
           onDismiss={dismissEntry}
           onJoined={openRoom}
         />{/key}
     {/if}
+    {#if guide}<GameGuide game={guide} close={() => (guide = undefined)} />{/if}
   {/if}
 </DashboardLayout>

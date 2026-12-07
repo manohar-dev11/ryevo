@@ -1,5 +1,7 @@
 export type RoomPhase = 'lobby' | 'starting' | 'active' | 'results';
-type TimerKind = 'countdown' | 'turn' | 'round' | 'intermission' | 'match';
+export const maxGamePlayers = 12;
+export const roomCapacity = 16;
+type TimerKind = 'countdown' | 'turn' | 'round' | 'reveal' | 'intermission' | 'match';
 
 export interface MatchPlayer {
   memberId: string;
@@ -13,12 +15,13 @@ export interface MatchTimer {
   deadline: string;
 }
 
-interface Standing {
+export interface Standing {
   memberId: string;
   name: string;
   score: number;
   rank: number;
   team?: number;
+  forfeited?: boolean;
 }
 
 interface TeamStanding {
@@ -82,7 +85,11 @@ function integer(value: unknown, minimum = Number.MIN_SAFE_INTEGER): value is nu
 }
 
 function boundedList<T>(value: unknown, check: (item: unknown) => item is T): value is T[] {
-  return Array.isArray(value) && value.length <= 8 && value.every((item: unknown) => check(item));
+  return (
+    Array.isArray(value) &&
+    value.length <= maxGamePlayers &&
+    value.every((item: unknown) => check(item))
+  );
 }
 
 function player(value: unknown): value is MatchPlayer {
@@ -95,14 +102,15 @@ function player(value: unknown): value is MatchPlayer {
   );
 }
 
-function standing(value: unknown): value is Standing {
+export function standing(value: unknown): value is Standing {
   const p = record(value);
   return (
     typeof p?.memberId === 'string' &&
     typeof p.name === 'string' &&
     integer(p.score) &&
     integer(p.rank, 0) &&
-    (p.team === undefined || integer(p.team, 1))
+    (p.team === undefined || integer(p.team, 1)) &&
+    (p.forfeited === undefined || typeof p.forfeited === 'boolean')
   );
 }
 
@@ -184,6 +192,7 @@ export function decodeMatch(
       (t?.kind !== 'countdown' &&
         t?.kind !== 'turn' &&
         t?.kind !== 'round' &&
+        t?.kind !== 'reveal' &&
         t?.kind !== 'intermission' &&
         t?.kind !== 'match') ||
       !instant(t.deadline)

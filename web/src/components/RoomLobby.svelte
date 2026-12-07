@@ -1,7 +1,11 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import GameGuide from './GameGuide.svelte';
+  import Icon from './Icon.svelte';
   import MatchLayout from './MatchLayout.svelte';
   import RoomSettings from './RoomSettings.svelte';
+  import { gameFor, type Game } from '../lib/catalog';
+  import { createGameAudio } from '../lib/sound';
   import {
     connectLobby,
     listGames,
@@ -21,6 +25,9 @@
   let message = $state('');
   let copyStatus = $state('');
   let confirmClose = $state(false);
+  let sound = $state(false);
+  let guide = $state<Game>();
+  const audio = createGameAudio();
   let controller: ReturnType<typeof connectLobby> | undefined;
 
   let room = $derived(view.room);
@@ -30,10 +37,12 @@
   let canShare = $derived(isHost && view.status === 'connected');
   let selected = $derived(games.find((game) => game.key === room?.settings.gameKey));
   let gameName = $derived(selected?.name ?? room?.settings.gameKey);
+  let gameGuide = $derived(gameFor(room?.settings.gameKey));
   let canStart = $derived(!!room && readyToStart(room, selected));
   let invitationURL = $derived(invite ? new URL(invite.inviteUrl, location.origin).href : '');
 
   onMount(() => {
+    sound = audio.restore();
     const request = new AbortController();
     void listGames(request.signal)
       .then((catalog) => {
@@ -58,6 +67,7 @@
     return () => {
       request.abort();
       controller?.dispose();
+      audio.close();
     };
   });
 
@@ -93,6 +103,8 @@
   }
 </script>
 
+<svelte:window onpointerdown={audio.unlock} onkeydown={audio.unlock} />
+
 <section aria-labelledby="lobby-title" class="room-lobby">
   <header class="room-heading">
     <div>
@@ -102,14 +114,32 @@
         {:else}<p>Waiting for a game selection</p>{/if}
       {/if}
     </div>
-    {#if room}<button
-        type="button"
-        class="room-button"
-        onclick={() => send('room.leave')}
-        disabled={!canCommand}
-      >
-        Leave room
-      </button>{/if}
+    {#if room}<div class="room-actions-bar">
+        {#if gameGuide}<button
+            class="room-button"
+            type="button"
+            onclick={() => (guide = gameGuide)}
+          >
+            How to play
+          </button>{/if}
+        <button
+          class="room-button game-sound"
+          type="button"
+          aria-label="Game sound"
+          aria-pressed={sound}
+          onclick={() => (sound = audio.toggle())}
+        >
+          <Icon name={sound ? 'sound' : 'mute'} size={17} /> Sound {sound ? 'on' : 'off'}
+        </button>
+        <button
+          type="button"
+          class="room-button"
+          onclick={() => send('room.leave')}
+          disabled={!canCommand}
+        >
+          Leave room
+        </button>
+      </div>{/if}
   </header>
 
   {#if view.status === 'closed'}
@@ -199,6 +229,7 @@
                 {canCommand}
                 canRematch={canStart}
                 canSpectate={room.canSpectate ?? false}
+                playSound={audio.play}
                 {send}
               />
             {/key}
@@ -305,6 +336,8 @@
               {#if room.phase === 'lobby' && games.length}<RoomSettings
                   settings={room.settings}
                   {games}
+                  members={room.members}
+                  hostId={room.hostId}
                   disabled={!canCommand}
                   onSave={(settings) => send('room.set_settings', settings)}
                 />{/if}
@@ -342,3 +375,4 @@
     {/if}
   {/if}
 </section>
+{#if guide}<GameGuide game={guide} close={() => (guide = undefined)} />{/if}
