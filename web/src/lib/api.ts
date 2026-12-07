@@ -3,7 +3,7 @@ export interface PlatformInfo {
   tagline: string;
   version: string;
   apiVersion: 'v1';
-  features: { multiplayer: boolean };
+  features: { multiplayer: boolean; alphaAccessRequired?: boolean };
 }
 
 export class PlatformError extends Error {
@@ -29,7 +29,8 @@ function isPlatformInfo(value: unknown): value is PlatformInfo {
     typeof features === 'object' &&
     features !== null &&
     'multiplayer' in features &&
-    typeof features.multiplayer === 'boolean'
+    typeof features.multiplayer === 'boolean' &&
+    (!('alphaAccessRequired' in features) || typeof features.alphaAccessRequired === 'boolean')
   );
 }
 

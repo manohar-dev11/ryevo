@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: ryevo-alpha
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    autoDeployTrigger: 'off'
+    healthCheckPath: /ready
+    envVars:
+      - key: RYEVO_ENV
+        value: production
+      - key: RYEVO_VERSION
+        value: 0.2.0-alpha
+      - key: GOMEMLIMIT
+        value: 320MiB
+      - key: RYEVO_DATABASE_URL
+        sync: false
+      - key: RYEVO_SESSION_KEY
+        generateValue: true
+      - key: RYEVO_ALPHA_ACCESS_CODE
+        generateValue: true

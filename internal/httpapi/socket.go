@@ -63,6 +63,10 @@ func (m *Multiplayer) socket(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	readDone := make(chan struct{})
+	messageLimit := 20
+	if m.publicOrigin != "" {
+		messageLimit = 12
+	}
 	go func() {
 		defer close(readDone)
 		defer peer.Stop(lobby.CloseRetry, "Connection ended")
@@ -84,7 +88,7 @@ func (m *Multiplayer) socket(w http.ResponseWriter, r *http.Request) {
 				count = 0
 			}
 			count++
-			if count > 20 {
+			if count > messageLimit {
 				peer.Stop(int(websocket.StatusPolicyViolation), "Room message rate exceeded")
 				return
 			}

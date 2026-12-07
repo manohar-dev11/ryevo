@@ -19,7 +19,6 @@ COPY --from=backend /out/ryevo /app/ryevo
 COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=frontend /src/web/dist/ /app/web/
 ENV RYEVO_ENV=production \
-    RYEVO_HTTP_ADDR=:8080 \
     RYEVO_STATIC_DIR=/app/web
 USER 65532:65532
 EXPOSE 8080

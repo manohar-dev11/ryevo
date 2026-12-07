@@ -95,12 +95,18 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, games *gam
 			return errors.New("could not initialize guest storage; check the configured database and access")
 		}
 		defer sessions.Close()
-		rooms := lobby.NewRegistry(lobby.Options{Grace: cfg.Grace, Idle: cfg.RoomIdle, Games: games})
+		roomOptions := lobby.Options{Grace: cfg.Grace, Idle: cfg.RoomIdle, Games: games}
+		if cfg.PublicOrigin != "" {
+			roomOptions.MaxRooms = 16
+		}
+		rooms := lobby.NewRegistry(roomOptions)
 		defer rooms.Close()
 		maintenance, stop := context.WithCancel(ctx)
 		defer stop()
 		go cleanSessions(maintenance, sessions, logger)
-		options.Multiplayer = httpapi.NewMultiplayer(sessions, rooms, cfg.Origins, cfg.Environment == "production")
+		options.Multiplayer = httpapi.NewMultiplayer(sessions, rooms, httpapi.MultiplayerOptions{
+			Origins: cfg.Origins, PublicOrigin: cfg.PublicOrigin, AlphaAccessCode: cfg.AlphaAccessCode,
+		})
 	}
 	app := httpapi.New(options)
 	server := &http.Server{

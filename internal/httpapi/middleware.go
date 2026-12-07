@@ -13,6 +13,21 @@ import (
 
 type requestIDKey struct{}
 
+const contentSecurityPolicy = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+
+func withPublicHTTPS(origin string, next http.Handler) http.Handler {
+	host, ok := strings.CutPrefix(origin, "https://")
+	if !ok {
+		return next
+	}
+	policy := contentSecurityPolicy + "; connect-src 'self' wss://" + host
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Strict-Transport-Security", "max-age=31536000")
+		w.Header().Set("Content-Security-Policy", policy)
+		next.ServeHTTP(w, r)
+	})
+}
+
 func requestID(r *http.Request) string {
 	id, _ := r.Context().Value(requestIDKey{}).(string)
 	return id
@@ -27,7 +42,7 @@ func withRequestLogAndRecovery(logger *slog.Logger, next http.Handler) http.Hand
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Referrer-Policy", "no-referrer")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy)
 		response := &trackedResponse{ResponseWriter: w}
 		defer func() {
 			status := response.status

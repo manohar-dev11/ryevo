@@ -20,7 +20,7 @@ export default defineConfig(
   ...svelte.configs.recommended,
   { files: ['src/**/*', 'e2e/**/*'], languageOptions: { globals: globals.browser } },
   {
-    files: ['*.js', 'vite.config.ts', 'playwright.config.ts'],
+    files: ['*.js', 'vite.config.ts', 'playwright*.config.ts'],
     languageOptions: { globals: globals.node },
   },
   {

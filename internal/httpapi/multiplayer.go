@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"mime"
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -15,22 +17,32 @@ import (
 )
 
 type Multiplayer struct {
-	sessions   *guest.Store
-	rooms      *lobby.Registry
-	origins    []string
-	secure     bool
-	cookieName string
-	sockets    chan struct{}
-	limits     limiter
+	sessions        *guest.Store
+	rooms           *lobby.Registry
+	origins         []string
+	publicOrigin    string
+	alphaAccessCode string
+	cookieName      string
+	sockets         chan struct{}
+	limits          limiter
 }
 
-func NewMultiplayer(sessions *guest.Store, rooms *lobby.Registry, origins []string, secure bool) *Multiplayer {
+type MultiplayerOptions struct {
+	Origins         []string
+	PublicOrigin    string
+	AlphaAccessCode string
+}
+
+func NewMultiplayer(sessions *guest.Store, rooms *lobby.Registry, options MultiplayerOptions) *Multiplayer {
 	name := "ryevo_session"
-	if secure {
+	socketLimit := 512
+	if options.PublicOrigin != "" {
 		name = "__Host-ryevo_session"
+		socketLimit = 64
 	}
-	return &Multiplayer{sessions: sessions, rooms: rooms, origins: origins, secure: secure, cookieName: name,
-		sockets: make(chan struct{}, 512), limits: limiter{counts: make(map[string]window)}}
+	return &Multiplayer{sessions: sessions, rooms: rooms, origins: slices.Clone(options.Origins),
+		publicOrigin: options.PublicOrigin, alphaAccessCode: options.AlphaAccessCode, cookieName: name,
+		sockets: make(chan struct{}, socketLimit), limits: limiter{counts: make(map[string]window)}}
 }
 
 func (m *Multiplayer) register(mux *http.ServeMux) {
@@ -71,6 +83,10 @@ func (m *Multiplayer) findGuest(ctx context.Context, r *http.Request) (guest.Ses
 
 func (m *Multiplayer) requireGuest(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		// Bound store lookups, including attempts with invented guest cookies.
+		if m.publicOrigin != "" && !m.allow(w, r, quota{"lookup/peer/" + address(r), 360}, quota{"lookup/global", 480}) {
+			return
+		}
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		who, err := m.findGuest(ctx, r)
 		cancel()
@@ -83,13 +99,18 @@ func (m *Multiplayer) requireGuest(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (m *Multiplayer) createGuest(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		DisplayName string `json:"displayName"`
+	peerLimit, globalLimit := 24, 240
+	if m.publicOrigin != "" {
+		peerLimit, globalLimit = 64, 96
 	}
-	if !readJSON(w, r, &input) {
+	if !m.allow(w, r, quota{"guest/ip/" + address(r), peerLimit}, quota{"guest/global", globalLimit}) {
 		return
 	}
-	if !m.allow(w, r, quota{"guest/ip/" + address(r), 24}, quota{"guest/global", 240}) {
+	var input struct {
+		DisplayName string `json:"displayName"`
+		AlphaCode   string `json:"alphaCode"`
+	}
+	if !readJSON(w, r, &input) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
@@ -103,13 +124,19 @@ func (m *Multiplayer) createGuest(w http.ResponseWriter, r *http.Request) {
 		multiplayerError(w, r, err)
 		return
 	}
+	if m.alphaAccessCode != "" && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(input.AlphaCode)), []byte(m.alphaAccessCode)) != 1 {
+		if m.allow(w, r, quota{"alpha/peer/" + address(r), 12}, quota{"alpha/global", 60}) {
+			writeError(w, r, http.StatusForbidden, "ALPHA_ACCESS_REQUIRED", "Enter the private alpha access code.")
+		}
+		return
+	}
 	who, token, err := m.sessions.Create(ctx, input.DisplayName, time.Now())
 	if err != nil {
 		multiplayerError(w, r, err)
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: m.cookieName, Value: token, Path: "/", HttpOnly: true,
-		Secure: m.secure, SameSite: http.SameSiteLaxMode, Expires: who.ExpiresAt, MaxAge: int(guest.Lifetime.Seconds())})
+		Secure: m.publicOrigin != "", SameSite: http.SameSiteLaxMode, Expires: who.ExpiresAt, MaxAge: int(guest.Lifetime.Seconds())})
 	writeJSON(w, http.StatusCreated, who)
 }
 
@@ -130,6 +157,9 @@ func (m *Multiplayer) createRoom(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusOK
 	if created {
 		status = http.StatusCreated
+	}
+	if admission.Invite != nil {
+		admission.Invite.URL = m.publicOrigin + admission.Invite.URL
 	}
 	writeJSON(w, status, admission)
 }
@@ -166,6 +196,7 @@ func (m *Multiplayer) invitation(w http.ResponseWriter, r *http.Request) {
 		multiplayerError(w, r, err)
 		return
 	}
+	result.URL = m.publicOrigin + result.URL
 	writeJSON(w, http.StatusOK, result)
 }
 

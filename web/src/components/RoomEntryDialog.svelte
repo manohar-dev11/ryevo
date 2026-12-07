@@ -17,12 +17,14 @@
     mode,
     initialGameKey = 'tic-tac-toe',
     inviteToken,
+    alphaAccessRequired = false,
     onDismiss,
     onJoined,
   }: {
     mode: 'create' | 'join';
     initialGameKey?: string;
     inviteToken?: string;
+    alphaAccessRequired?: boolean;
     onDismiss: () => void;
     onJoined: (roomId: string) => void;
   } = $props();
@@ -35,6 +37,8 @@
   let busy = $state(false);
   let error = $state('');
   let displayName = $state('');
+  let alphaCode = $state('');
+  let needsAlphaCode = $state(false);
   let roomCode = $state('');
   let gameKey = $state('tic-tac-toe');
   let role = $state<Role>('player');
@@ -78,7 +82,10 @@
     busy = true;
     error = '';
     try {
-      if (!guest) guest = await createGuest(displayName, task.signal);
+      if (!guest) {
+        guest = await createGuest(displayName, task.signal, alphaCode.trim() || undefined);
+        alphaCode = '';
+      }
       const signature = `${gameKey}/${role}`;
       if (createKey?.signature !== signature) createKey = { signature, id: crypto.randomUUID() };
       const admission =
@@ -88,7 +95,13 @@
       if (!task.signal.aborted) onJoined(admission.roomId);
     } catch (err) {
       if (task.signal.aborted) return;
-      if (err instanceof MultiplayerError && err.status === 401) guest = null;
+      if (err instanceof MultiplayerError) {
+        if (err.status === 401) guest = null;
+        if (err.code === 'ALPHA_ACCESS_REQUIRED') {
+          needsAlphaCode = true;
+          alphaCode = '';
+        }
+      }
       error = messageFor(err);
     } finally {
       if (!task.signal.aborted) busy = false;
@@ -129,6 +142,17 @@
             placeholder="Your name in the lobby"
           />
         </label>
+        {#if alphaAccessRequired || needsAlphaCode}
+          <label>
+            Alpha access code <input
+              type="password"
+              bind:value={alphaCode}
+              maxlength={64}
+              autocomplete="off"
+              required
+            />
+          </label>
+        {/if}
       {/if}
       {#if mode === 'create'}
         <label>

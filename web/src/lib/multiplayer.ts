@@ -86,6 +86,7 @@ export class MultiplayerError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
   }
@@ -102,10 +103,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   });
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
-    const message = record(record(payload)?.error)?.message;
+    const error = record(record(payload)?.error);
     throw new MultiplayerError(
       response.status,
-      typeof message === 'string' ? message : 'The multiplayer service is unavailable.',
+      typeof error?.message === 'string'
+        ? error.message
+        : 'The multiplayer service is unavailable.',
+      typeof error?.code === 'string' ? error.code : undefined,
     );
   }
   return (await response.json()) as T;
@@ -120,10 +124,10 @@ export async function currentGuest(signal?: AbortSignal): Promise<Guest | null> 
   }
 }
 
-export function createGuest(displayName: string, signal?: AbortSignal) {
+export function createGuest(displayName: string, signal?: AbortSignal, alphaCode?: string) {
   return request<Guest>('/guest/sessions', {
     method: 'POST',
-    body: JSON.stringify({ displayName }),
+    body: JSON.stringify({ displayName, alphaCode }),
     signal,
   });
 }
