@@ -2,11 +2,11 @@
 
 *One room. Endless play.*
 
-Ryevo is a browser-based multiplayer platform for Discord communities, friends, and casual players. Guests enter a private room by code or invitation link, then play or watch successive games in the same room. The MVP covers Tic-Tac-Toe, Connect Four, and Multiplayer Trivia. A host can play or spectate while managing the session.
+Ryevo is a browser-based multiplayer platform for Discord communities, friends, and casual players. Guests enter a private room by code or invitation link, then play or watch successive games in the same room. Play Tic-Tac-Toe, Four in a Row, or Multiplayer Trivia. A host can play or spectate while managing the session.
 
 ## Status
 
-Phase 3 adds the shared multiplayer engine to the private lobbies. Registered games use a countdown, server-authoritative play, player and spectator views, reconnect, results, rematches, and game switching in the same room. Internal test games exercise these flows. Regular builds offer the lobby previews, and Phase 4 supplies the production games. Local development has a ₹0 budget. [Game developer guide](docs/GAME_DEVELOPER_GUIDE.md)
+Phase 4 adds the playable library. Both board games support timed or untimed best-of-one, three, and five series. Trivia supports 2–12 players and 160 questions across eight categories. Use one private room for successive games and choose seats before each match. Local development has a ₹0 budget. [Gameplay and settings](docs/GAMEPLAY.md)
 
 ## Stack
 
@@ -69,7 +69,7 @@ npm.cmd run build
 Pop-Location
 ```
 
-Install Playwright Chromium once with `npx.cmd playwright install chromium` from `web`, or set `$env:RYEVO_CHROME_PATH` to an installed Chrome executable. From `web`, `npm.cmd run test:e2e` starts the Go test harness and Vite on loopback ports 18080 and 15173 with an in-memory SQLite store. Use `npm.cmd run test:e2e -- match.spec.ts` to exercise the game loop on its own. Set `RYEVO_TEST_POSTGRES_URL` to a disposable database connection string to enable the PostgreSQL guest session contract test. The hosted Linux workflow runs `go test -race ./cmd/... ./internal/...`.
+Install Playwright Chromium once with `npx.cmd playwright install chromium` from `web`, or set `$env:RYEVO_CHROME_PATH` to an installed Chrome executable. From `web`, `npm.cmd run test:e2e` starts the Go test harness and Vite on loopback ports 18080 and 15173 with an in-memory SQLite store. Run `npm.cmd run test:e2e -- library.spec.ts` to exercise the three production games. Set `RYEVO_TEST_POSTGRES_URL` to a disposable database connection string to enable the PostgreSQL guest session contract test. The hosted Linux workflow runs `go test -race ./cmd/... ./internal/...`.
 
 With `web/dist` built, use a fresh PowerShell terminal to exercise the production serving path locally.
 
@@ -98,6 +98,6 @@ For a container with Docker available, build and run `docker build --tag ryevo:l
 ## Documentation
 
 - [Product requirements](docs/PRODUCT_REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), and [backlog](docs/BACKLOG.md)
-- [Architecture](docs/ARCHITECTURE.md), [game engine](docs/GAME_ENGINE.md), [game developer guide](docs/GAME_DEVELOPER_GUIDE.md), [database design](docs/DATABASE_DESIGN.md), [protocol](docs/PROTOCOL.md), and [architecture decisions](docs/adr/)
+- [Gameplay and settings](docs/GAMEPLAY.md), [architecture](docs/ARCHITECTURE.md), [game engine](docs/GAME_ENGINE.md), [game developer guide](docs/GAME_DEVELOPER_GUIDE.md), [database design](docs/DATABASE_DESIGN.md), [protocol](docs/PROTOCOL.md), and [architecture decisions](docs/adr/)
 - [Design system](docs/DESIGN_SYSTEM.md), [security architecture](docs/SECURITY.md), [testing strategy](docs/TESTING_STRATEGY.md), and [infrastructure](docs/INFRASTRUCTURE.md)
 - [Contributing](CONTRIBUTING.md), [AI-assisted development](AGENTS.md), [security reporting](SECURITY.md), and [changelog](CHANGELOG.md)

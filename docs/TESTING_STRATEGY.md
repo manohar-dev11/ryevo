@@ -14,6 +14,14 @@ The frontend unit suite checks snapshot revision ordering, validation, request i
 
 Run the benchmark with `go test -run '^$' -bench '^BenchmarkActionAndProjections$' -benchmem -count 3 -cpu 1 ./internal/game`. One operation constructs and starts the relay fixture, accepts one turn, and builds four player and 12 spectator projections. It measures local engine work and allocations. Transport, database, and pilot load tests use separate measurements.
 
+## Phase 4 library coverage
+
+- Board tests enumerate every winning line in the 3×3 and 7×6 grids, then exercise occupied squares, full columns, gravity, draws, best-of series, timeouts, reconnect pause, and forfeiture. Room tests check simultaneous conflicting drops, stale match IDs, and a host rebalancing a full sixteen-member room.
+- Trivia tests verify bank structure, category and difficulty limits, randomized answer order, deterministic server-time scores, twelve-seat capacity, ties, and private versus public projections. The production registry check asserts that the three public modules register without fixtures.
+- Playwright completes all three games with six guests and a spectating host, and also covers a playing host, rematch, and cancellation. The suite checks keyboard controls, mobile reflow, both themes, a reconnect pause, a locked answer restored after refresh, and pre-reveal wire privacy. The browser job publishes cropped spectator screenshots. Run `npm.cmd run test:e2e -- library.spec.ts` from `web`. [Local commands](../README.md#verify-and-build)
+
+Run the local module benchmark with `go test -run '^$' -bench '^BenchmarkTwelvePlayerTriviaRound$' -benchmem -cpu 1 ./internal/games/trivia`. It processes twelve answers and encodes twelve player views and four spectator views. Keep this result separate from WebSocket latency and pilot capacity measurements.
+
 ## Layers
 
 - **Go unit and model tests.** Use table-driven rules tests and deterministic clocks and seeds. Cover all board win directions, draws, invalid and post-terminal moves, Trivia scoring and ties, and deadline equality. Assert private snapshots are never returned as public views. Exercise each module through the shared engine contract.
@@ -25,7 +33,7 @@ Run the benchmark with `go test -run '^$' -bench '^BenchmarkActionAndProjections
 ## Spectator acceptance for every game
 
 - **Tic-Tac-Toe.** Player and spectator boards agree on marks and outcomes. Spectator and Spectate & Host have public board visibility and no move permission, including after reconnect.
-- **Connect Four.** Boards agree on disc positions and result. Confirm spectator input is denied and public views remain readable when a column fills.
+- **Four in a Row.** Boards agree on disc positions and result. Confirm spectator input is denied and public views remain readable when a column fills.
 - **Multiplayer Trivia.** Check player A, player B, spectator, and spectator-host views at open, before and after submission, reveal, results, and rejoin. Assert absence of unreleased questions and unauthorized choices and key data. Allow only the player to see their own locked choice before reveal. Confirm equal reveal timing under the server clock and deadline behavior through disconnect.
 
 ## Requirement traceability

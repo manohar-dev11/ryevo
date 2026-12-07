@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Phase 4 · Production multiplayer games
+
+- Registered Tic-Tac-Toe and Four in a Row with configurable turns, best-of series, winning highlights, and disconnect recovery.
+- Added 2–12-player Multiplayer Trivia with 160 locally bundled questions, timed answer locking, speed scoring, private projections, and public reveals.
+- Added host-selected lobby rosters, playable discovery cards, original game covers and icons, shared standings, how-to-play dialogs, and optional sound.
+- Extended browser coverage to play all three production games with six guests and a spectating host in one room.
+
 ## Unreleased · Phase 3 · Shared multiplayer game engine
 
 - Added typed game registration and server-authoritative matches with countdown, timed action windows, reconnect, cancellation, rematches, and game switching.

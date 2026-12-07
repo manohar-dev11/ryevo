@@ -26,6 +26,8 @@ The owner processes game deadlines before commands and checks the action window 
 
 The engine builds role-specific JSON before queueing each snapshot, including the first frame on reconnect. Finished matches publish allowlisted standings and drop module state. Game timer messages, public settings, and score results carry only their explicit protocol fields. The internal fixtures use synthetic identities and an in-memory store on loopback. Production builds link the regular registry and omit the browser fixture imports.
 
+The host's lobby roster command verifies each listed member and both role caps before changing any seats. A spectating host remains outside the player list. Trivia keeps its bank in the Go module and sends only one released question. Prior to reveal the server sends aggregate lock counts and public standings from completed rounds, with the recipient's own choice available to that seat. At reveal it sends the correct choice and round points. The server derives the bonus from its own processing time and accepts only an answer index in a Trivia action.
+
 ## Rate limiting and abuse
 
 Phase 2 limits each room to 16 members, the process to 128 rooms and 512 WebSocket handlers, and the guest store to 8,192 sessions. Each guest may create six rooms and attempt 12 joins per minute, subject to broader per-address and global quotas. Each socket may process 20 application messages per second. The limiter has bounded memory and uses the transport peer address. A reverse proxy sharing that address shares its network quotas. Measure and tune quotas before external rollout. [Protocol limits](PROTOCOL.md#transport-limits-and-versioning)

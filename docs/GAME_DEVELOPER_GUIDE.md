@@ -5,7 +5,7 @@ Each game supplies a Go rules module and a lazy Svelte view. The room owner alre
 ## Implement the rules
 
 1. Create a game package under `internal/games/`. Define concrete types for public settings, private state, actions, player views, and spectator views. Implement [`game.Module`](../internal/game/module.go) with a stable key, a view version, and valid minimum and maximum player counts.
-2. In `Settings`, validate input and fill defaults. Accept the normalized configuration on subsequent validation. Provide `IntegerOption` metadata to make integer settings editable in the shared lobby. Use public, bounded JSON objects. Keep private setup, such as question IDs or a deal, in `Start`.
+2. In `Settings`, validate input and fill defaults. Accept the normalized configuration on subsequent validation. Provide `IntegerOption` metadata with optional labeled choices for discrete settings. Use public, bounded JSON objects. Keep private setup, such as question IDs or a deal, in `Start`.
 3. In `Start`, use the supplied roster, server time, and seed. Return the first action window and, if the game needs one, a hard match duration. Keep your state instance within that match. A registered module value is shared across rooms, so keep it immutable or keep any shared dependencies concurrency-safe.
 4. Validate each action's required inputs, ranges, legal phase, and actor. The engine checks the current seat, match, window, sequence, and elapsed deadlines before handing the move to the rules. Keep validation read-only. Apply a valid action and return the new state in a `Step`.
 5. Preserve the window while independent submissions can still arrive. Replace it to end a turn, open another round, show a timed intermission, or suspend play. Any supplied deadline must be later than the transition's server time. Use zero for an untimed window and set `Actions` to false while waiting or paused.
@@ -22,7 +22,7 @@ Use the common result to display standings. Leave answer histories, unused cards
 
 ## Register the game and its view
 
-Add `game.Register(yourgame.Rules{})` to `productionGames` in [the Go composition root](../cmd/ryevo/main.go). The module's metadata is then available through the game catalog.
+Add `game.Register(yourgame.Rules{})` to `productionRegistrations`. The module's metadata is then available through the game catalog. [Go composition root](../cmd/ryevo/main.go)
 
 Register the Svelte component under the same key and version. Use the shared `GameViewProps` type for its inputs. [Frontend registry](../web/src/games/registry.ts)
 
