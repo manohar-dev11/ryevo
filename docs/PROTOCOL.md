@@ -1,6 +1,6 @@
 # Ryevo protocol v1
 
-Phase 2 implements guest identity, private lobby admission, and recipient-specific state snapshots over WebSocket. REST and WebSocket adapters share the room application layer. Match commands in the future gameplay section are reserved for later phases. Use HTTPS and WSS in deployed environments and the same browser origin for the app and API.
+Ryevo v1 supports guest identity, private room admission, and recipient-specific lobby and match snapshots over WebSocket. REST and WebSocket adapters share the room application layer. Use HTTPS and WSS in deployed environments and the same browser origin for the app and API.
 
 ## Foundation endpoints
 
@@ -14,9 +14,9 @@ Phase 1 JSON errors use `error.code`, `error.message`, and `error.requestId`. Re
 
 - **`POST /api/v1/guest/sessions`** creates an anonymous browser session from `displayName`. Returns `201` with guest ID, display name, and expiry, and sets a secure session cookie. A valid existing session is returned with `200` and the same identity. Cookie protection and origin checks apply in [Security](SECURITY.md).
 - **`GET /api/v1/guest/session`** recovers the identity tied to the cookie. Returns `200` with `guestId`, `displayName`, and `expiresAt`, or `401 SESSION_EXPIRED`.
-- **`GET /api/v1/games`** returns each game’s `key`, `name`, and `maxPlayers`. Keys are `tic-tac-toe`, `connect-four`, and `trivia`.
-- **`POST /api/v1/rooms`** accepts `gameKey` and `hostMode` (`play` or `spectate`). Returns `201` with `roomId`, `memberId`, `role`, `phase`, and an `invitation` containing `roomCode` and `inviteUrl`. Require `Idempotency-Key`. A duplicate with the same input returns `200` with the current admission while the room exists. Invitation values are returned only to its current host.
-- **`POST /api/v1/rooms/join`** accepts exactly one of `roomCode` or `inviteToken`, and a `role` of `player` or `spectator`. Returns `200` with `roomId`, `memberId`, `role`, and `phase`. A repeat admission reuses the caller’s existing membership. An invalid or expired invitation returns `404 ROOM_UNAVAILABLE`. A valid invitation can receive `409 ROOM_FULL`.
+- **`GET /api/v1/games`** returns `key`, `name`, `minPlayers`, `maxPlayers`, and `playable` for registered games and lobby previews. Registered games also give `viewVersion` and optional integer `options` with `key`, `label`, `min`, `max`, and `default`. Phase 3 production serves the three lobby previews with `playable: false`.
+- **`POST /api/v1/rooms`** accepts `gameKey` and `hostMode` (`play` or `spectate`). An empty `gameKey` leaves selection open. Returns `201` with `roomId`, `memberId`, `role`, `phase`, and an `invitation` containing `roomCode` and `inviteUrl`. Require `Idempotency-Key`. A duplicate with the same input returns `200` with the current admission while the room exists. Invitation values are returned only to its current host.
+- **`POST /api/v1/rooms/join`** accepts exactly one of `roomCode` or `inviteToken`, and a `role` of `player` or `spectator`. Returns `200` with `roomId`, `memberId`, actual `role`, and `phase`. A new guest joins as a spectator during countdown, play, or results. A repeat admission reuses the caller’s existing membership. An invalid or expired invitation returns `404 ROOM_UNAVAILABLE`. A valid invitation can receive `409 ROOM_FULL`.
 - **`GET /api/v1/rooms/{roomId}/membership`** checks whether the current session can attach. Returns `200` with its member ID and permitted role, `401` when the session is invalid, or generic `404` when admission is unavailable. Use a no-store response and the owner for membership and deadline checks. This endpoint does not renew or reserve a seat.
 - **`GET /api/v1/rooms/{roomId}/invitation`** returns the current `roomCode` and `inviteUrl` to the current authenticated host. Read through the owner to verify authority and expiry. Use `Cache-Control: no-store` on sensitive responses.
 
@@ -30,7 +30,7 @@ Every published state frame in v1 is a full, recipient-specific snapshot. Apply 
 
 ## Messages and events
 
-Every frame has `v` and `type`. Client commands carry a `requestId` of up to 64 characters from `A–Z`, `a–z`, `0–9`, `_`, and `-`, and a `payload`. Server snapshots carry `streamId`, `revision`, `serverTime`, and `room`. The room gives the `lobby` phase, host and viewer member IDs, player and spectator caps, selected game, and each member’s role, ready flag, and `joining`, `connected`, or `reconnecting` presence. Invitations and guest credentials stay outside snapshots. The future `match` projection will carry its own identity, phase, deadlines, and authorized game view.
+Every frame has `v` and `type`. Client commands carry a `requestId` of up to 64 characters from `A–Z`, `a–z`, `0–9`, `_`, and `-`, and a `payload`. Server snapshots carry `streamId`, `revision`, `serverTime`, and `room`. The room gives its `lobby`, `starting`, `active`, or `results` phase, host and viewer member IDs, settings, and each member’s role, ready flag, and `joining`, `connected`, or `reconnecting` presence. Full match snapshots add `room.match` in the match phases. Invitations and guest credentials stay outside snapshots.
 
 Example lobby intent.
 
@@ -47,22 +47,45 @@ Example lobby intent.
 }
 ```
 
-- **Client room commands.** `room.select_game` (`gameKey`), `room.set_settings` (`gameKey`, `playerLimit`, `spectatorLimit`), `room.set_role` (`role`), `room.set_host_mode` (`hostMode`), `room.set_ready` (`ready`), `room.transfer_host` and `room.remove` (`targetMemberId`), and `room.leave` and `room.close` (empty object). Include the latest `streamId` and `revision` for mutations. The owner rejects obsolete revisions and verifies authority on each command. Seat and settings changes reset readiness. Transfer targets must be connected. Reducing a cap below its current occupancy is rejected.
-- **Future gameplay.** `room.start_match`, `room.end_match`, `room.return_to_lobby`, and `game.act` belong to the future gameplay protocol. `game.act` will carry a game-specific intent with the current `matchId` and `phaseId`.
-- **Client synchronization.** `sync.request` carries its `requestId` and last known stream and revision when available. The server returns the current permitted `room.snapshot`. WebSocket ping and pong manage transport liveness.
+- **Client room commands.** `room.select_game` accepts `gameKey`. `room.set_settings` accepts `gameKey`, `playerLimit`, `spectatorLimit`, and optional public `gameOptions`. Omitting options keeps the settings for the current game or loads defaults for a different selection. `room.set_role` accepts `role`, `room.set_host_mode` accepts `hostMode`, and `room.set_ready` accepts `ready`. `room.transfer_host` and `room.remove` accept `targetMemberId`. `room.leave` and `room.close` take empty objects. The owner checks current authority and the latest `streamId` and `revision`. Transfer targets must be connected. Seat and settings changes reset readiness. On a game switch, overflow player seats can move to the spectator roster within capacity.
+- **Client synchronization.** `sync.request` carries its `requestId` and last known stream and revision when available. The server echoes the request ID in the current permitted `room.snapshot`, which may have the same revision. WebSocket ping and pong manage transport liveness.
 - **Server state and outcomes.** `room.snapshot` follows attachment, resync, and visible room changes. `command.accepted` echoes `requestId`, the current stream and revision, and `duplicate` if it matched a recent receipt. The `error` frame echoes the request ID when available and carries an `error` object with `code`, `message`, and optional `retryable`. Leave, removal, and closure end the socket with an explicit close reason.
 
-The owner checks current attachment and membership before inspecting the last 128 accepted receipts for that member. An unchanged retry produces a duplicate acknowledgement. Reuse of a recent request ID with different content produces `REQUEST_ID_CONFLICT`. An old command outside the receipt window fails the revision guard. The dashboard obtains a fresh snapshot and lets the user reconfirm any interrupted action.
+The owner checks current attachment and membership before inspecting the last 128 accepted receipts for that member. An unchanged retry produces a duplicate acknowledgement. Reuse of a recent request ID with different content produces `REQUEST_ID_CONFLICT`. Room revisions fence older room commands and per-seat sequences fence older gameplay after receipt eviction. The dashboard obtains a fresh snapshot and lets the user reconfirm interrupted actions.
+
+## Match snapshots and commands
+
+- `room.match` gives `id`, `gameKey`, match `sequence`, `windowId`, `viewVersion`, and the frozen `players` roster. That roster records `memberId`, `name`, `connected`, and `forfeited`. `timer` optionally carries `kind` (`countdown`, `turn`, `round`, or `intermission`) and UTC `deadline`. `endsBy` is the optional hard match deadline.
+- Active snapshots can contain `projection`, serialized for the recipient's role. `nextActionSequence` is present only when the recipient holds an eligible seat and the window accepts actions. The game can also impose its own turn and eligibility rules. `room.canSpectate` indicates that an active non-host player may give up their seat and remain a spectator.
+- A results snapshot carries `result` with `matchId`, `roomId`, `gameId`, `participants` and their scores and ranks, `winners` (member IDs), optional `teams` and `winningTeams`, `outcome`, `reason`, `startedAt`, and `endedAt`. Outcomes are `win`, `draw`, `scored`, and `abandoned`. Abandoned results list participants with rank zero and no winners.
+- Host start uses `room.start_match` with an empty object. `room.end_match`, `room.return_to_lobby`, and `room.rematch` require `payload.matchId` for the current match. End is valid in countdown or play. Return and rematch require results. Rematch also requires fresh readiness. All use the room revision guard.
+- `game.act` carries `matchId`, `windowId`, the viewer's next `actionSequence`, and a typed JSON object as `action`. An earlier room revision in the same stream is accepted when the match, window, and seat sequence are current. This allows simultaneous actions from different seats. The owner checks match identity and seat eligibility before honoring action receipts. Exact retries from an earlier match are rejected.
+
+```json
+{
+  "v": 1,
+  "type": "game.act",
+  "requestId": "req-31",
+  "streamId": "room-owner-id",
+  "revision": 12,
+  "payload": {
+    "matchId": "current-match-id",
+    "windowId": 2,
+    "actionSequence": 1,
+    "action": { "choice": 3 }
+  }
+}
+```
 
 ## Errors
 
 - **Authentication and access.** `SESSION_REQUIRED` or `SESSION_EXPIRED` (HTTP 401), `FORBIDDEN` (403), `ROOM_UNAVAILABLE` (404 for unavailable or inaccessible rooms), and `ROOM_FULL` (409 for validated admission). Use a generic upgrade denial where membership is unverified.
-- **Invalid or stale input.** `INVALID_INPUT` (400), `STALE_STATE`, `MATCH_MISMATCH`, `INVALID_PHASE`, `ACTION_REJECTED`, and `REQUEST_ID_CONFLICT` (409 where applicable). Request a snapshot for stale state. Rule errors use stable public descriptions and expose no private state.
+- **Invalid or stale input.** `INVALID_INPUT` (400 for REST), `STALE_STATE`, `STALE_ACTION`, `MATCH_MISMATCH`, `INVALID_PHASE`, `ACTION_REJECTED`, and `REQUEST_ID_CONFLICT`. `GAME_UNAVAILABLE` indicates a preview or empty selection. `ROSTER_NOT_READY` indicates that the roster fails start requirements. Request a snapshot for stale state. Rule errors use stable public descriptions.
 - **Transient service.** `RATE_LIMITED` (429 with `Retry-After`), `ROOM_BUSY` and `SERVICE_UNAVAILABLE` (503). Slow sockets are disconnected with a retryable close reason.
 - **Terminal WebSocket outcomes.** Application close codes `4401` (session ended), `4404` (room unavailable), and `4409` (connection superseded). Reconnect after `1013` (temporary overload) subject to backoff. Use protocol close behavior for oversized or malformed messages, and generic reasons for peer-visible close text.
 
 ## Transport limits and versioning
 
-Limits are 16 KiB per client message or JSON REST body and 64 KiB per encoded snapshot. Each owner queues at most 64 operations and each transport buffers at most eight outgoing frames. Each room has up to 16 members across player and spectator capacities, and the service limits active rooms and sockets. Guest, admission, upgrade, and action limits are enforced separately. [Security](SECURITY.md#rate-limiting-and-abuse)
+Limits are 16 KiB per client message or JSON REST body and 64 KiB per encoded snapshot. Within them, game settings, actions, and projections are limited to 2 KiB, 4 KiB, and 48 KiB respectively. Each owner queues at most 64 operations and each transport buffers at most eight outgoing frames. Each room has up to 16 members across player and spectator capacities, and the service limits active rooms and sockets. Guest, admission, upgrade, and action limits are enforced separately. [Security](SECURITY.md#rate-limiting-and-abuse)
 
 Use URI versioning for REST and an explicit WebSocket subprotocol plus frame major version. Reject unsupported versions before mutation. Within v1, servers and clients tolerate additive optional response fields. Changes to required fields, error meaning, or command semantics require coordinated rollout or a new major version. Game view versions are independently checked by the lazy game client. Test compatibility at the shared fixture boundary.

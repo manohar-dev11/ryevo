@@ -19,11 +19,11 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 
 ## Epic RYE-E03 · Shared engine and gameplay
 
-- **RYE-109 · P0 · Implement module contract and registry.** Depends on RYE-102/104. **Accept when** a module can initialize, validate and apply intents, handle departures and timers, project roles, and checkpoint through the common interface. A lazy game view registers without edits to transport or room rule branches. AC-04/15.
-- **RYE-110 · P0 · Deliver Tic-Tac-Toe slice.** Depends on RYE-107/109. **Accept when** all terminal and illegal move cases pass, two guests can play, an independent spectator can follow using either host arrangement, and a rematch uses the same room. Persist and restore the game through the contract. AC-02–AC-04/09.
+- **RYE-109 · P0 · Deliver the shared multiplayer game engine (Phase 3).** Depends on RYE-102/104/107/108. The engine handles typed rules, validated actions and settings, deadlines, departures, reconnect, result finalization, and lazy game views through the room owner. Two internal fixtures verify full matches, replays, role visibility, and game switching. Live state and results are process-local. [Engine contract](GAME_ENGINE.md) · [Testing strategy](TESTING_STRATEGY.md)
+- **RYE-110 · P0 · Deliver Tic-Tac-Toe (Phase 4).** Depends on RYE-107/109. **Accept when** all terminal and illegal move cases pass, two guests can play, an independent spectator can follow with either host arrangement, and a rematch uses the same room. AC-02–AC-04/09.
 - **RYE-111 · P0 · Verify Phase 2 end to end.** Depends on RYE-106/107/108. Verify independent browser contexts, both host modes, invitation joins, seat and ready changes, reconnect, takeover, leave, and closure with SQLite. [Playwright suite](../web/e2e/)
-- **RYE-201 · P0 · Implement Connect Four.** Depends on RYE-109/111. **Accept when** the separate module and lazy game view implement gravity, full-column handling, all win directions, draws, and spectator views with no core engine redesign. AC-04/10/15.
-- **RYE-202 · P0 · Implement Multiplayer Trivia and source launch content.** Depends on RYE-109/111 and decisions on question set and timing. **Accept when** timed answers and reveal produce correct scores and ties, private information stays absent in every unauthorized projection, and the approved source and attribution records exist. AC-04/11, SEC-005.
+- **RYE-201 · P0 · Implement Connect Four (Phase 4).** Depends on RYE-109/111. **Accept when** the separate module and lazy game view implement gravity, full-column handling, all win directions, draws, and spectator views with no core engine redesign. AC-04/10/15.
+- **RYE-202 · P0 · Implement Multiplayer Trivia and source launch content (Phase 4).** Depends on RYE-109/111 and decisions on question set and timing. **Accept when** timed answers and reveal produce correct scores and ties, private information stays absent in every unauthorized projection, and the approved source and attribution records exist. AC-04/11, SEC-005.
 
 ## Epic RYE-E04 · Product quality and production readiness
 

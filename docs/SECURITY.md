@@ -18,9 +18,19 @@ For browser REST mutations verify `Origin` against the configured app origin and
 
 Phase 2 generates room codes with ten random symbols from an unambiguous 32-symbol alphabet, and invitation tokens with at least 128 bits of entropy. Live invitation credentials remain in room memory. The guest verifier key is configured independently and is held in private environment configuration in production. Changing that key invalidates previous guest tokens. Only current hosts can fetch shareable invitation values through Ryevo. Guests may forward invitations they already possess.
 
+## Match visibility and replay
+
+The room owner verifies the current socket and active membership before processing any action. Gameplay also requires an eligible seat in the current match. Host permissions govern room operations independently of seat eligibility. A spectating host receives spectator state and cannot submit moves. Voluntarily relinquishing a seat or expiring a reservation revokes the seat for the rest of that match.
+
+The owner processes game deadlines before commands and checks the action window and per-seat sequence. Accepted receipt retries have no second effect. An old match ID is rejected even if its receipt is still present. Game input is decoded into bounded, typed objects. Rule errors are converted to stable public messages.
+
+The engine builds role-specific JSON before queueing each snapshot, including the first frame on reconnect. Finished matches publish allowlisted standings and drop module state. Game timer messages, public settings, and score results carry only their explicit protocol fields. The internal fixtures use synthetic identities and an in-memory store on loopback. Production builds link the regular registry and omit the browser fixture imports.
+
 ## Rate limiting and abuse
 
 Phase 2 limits each room to 16 members, the process to 128 rooms and 512 WebSocket handlers, and the guest store to 8,192 sessions. Each guest may create six rooms and attempt 12 joins per minute, subject to broader per-address and global quotas. Each socket may process 20 application messages per second. The limiter has bounded memory and uses the transport peer address. A reverse proxy sharing that address shares its network quotas. Measure and tune quotas before external rollout. [Protocol limits](PROTOCOL.md#transport-limits-and-versioning)
+
+Game configuration uses at most 2 KiB, a game action at most 4 KiB, and a projected game view at most 48 KiB within a full snapshot. Each member retains up to 128 accepted receipts. The owner uses one deadline timer and a coalesced wake channel. [Architecture](ARCHITECTURE.md#ownership-and-concurrency)
 
 Room hosts can remove a member or close their room. A removed guest session cannot redeem the same invitation again while that room exists. Removal is scoped to the anonymous session. Admission locks and platform moderation remain future decisions. Report security findings through the [repository reporting policy](../SECURITY.md).
 

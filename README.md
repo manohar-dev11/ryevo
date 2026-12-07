@@ -6,7 +6,7 @@ Ryevo is a browser-based multiplayer platform for Discord communities, friends, 
 
 ## Status
 
-Phase 2 delivers private multiplayer lobbies. Guests can enter by code or link, pick a role, watch presence and readiness update live, and recover their membership after temporary disconnection. Hosts can manage a room while playing or spectating. Game selection is available in the lobby. The next milestone is a playable first game. Local development has a ₹0 budget.
+Phase 3 adds the shared multiplayer engine to the private lobbies. Registered games use a countdown, server-authoritative play, player and spectator views, reconnect, results, rematches, and game switching in the same room. Internal test games exercise these flows. Regular builds offer the lobby previews, and Phase 4 supplies the production games. Local development has a ₹0 budget. [Game developer guide](docs/GAME_DEVELOPER_GUIDE.md)
 
 ## Stack
 
@@ -51,7 +51,7 @@ Set process variables in PowerShell with `$env:NAME = 'value'`. The [example con
 - `RYEVO_SESSION_KEY` takes 32 base64-encoded random bytes. Development can generate an in-memory key. Keep an explicit key in private configuration to recover guest sessions across restarts.
 - `RYEVO_RECONNECT_GRACE` defaults to `60s`. `RYEVO_ROOM_IDLE` defaults to `30m` and governs empty room expiry.
 
-Guest records persist in the configured database. Lobby state lives in the current server process. Restarting the server ends rooms and invalidates their invitations.
+Guest records persist in the configured database. Rooms, live matches, and the latest room results live in the server process. Restarting the server ends rooms and invalidates their invitations.
 
 ### Verify and build
 
@@ -69,7 +69,7 @@ npm.cmd run build
 Pop-Location
 ```
 
-Install Playwright Chromium once with `npx.cmd playwright install chromium` from `web`, or set `$env:RYEVO_CHROME_PATH` to an installed Chrome executable. From `web`, `npm.cmd run test:e2e` starts isolated Go and Vite test servers on loopback ports 18080 and 15173 and runs the independent-browser tests with one worker. Set `RYEVO_TEST_POSTGRES_URL` to a disposable database connection string to enable the PostgreSQL session contract test.
+Install Playwright Chromium once with `npx.cmd playwright install chromium` from `web`, or set `$env:RYEVO_CHROME_PATH` to an installed Chrome executable. From `web`, `npm.cmd run test:e2e` starts the Go test harness and Vite on loopback ports 18080 and 15173 with an in-memory SQLite store. Use `npm.cmd run test:e2e -- match.spec.ts` to exercise the game loop on its own. Set `RYEVO_TEST_POSTGRES_URL` to a disposable database connection string to enable the PostgreSQL guest session contract test. The hosted Linux workflow runs `go test -race ./cmd/... ./internal/...`.
 
 With `web/dist` built, use a fresh PowerShell terminal to exercise the production serving path locally.
 
@@ -98,6 +98,6 @@ For a container with Docker available, build and run `docker build --tag ryevo:l
 ## Documentation
 
 - [Product requirements](docs/PRODUCT_REQUIREMENTS.md), [roadmap](docs/ROADMAP.md), and [backlog](docs/BACKLOG.md)
-- [Architecture](docs/ARCHITECTURE.md), [game engine](docs/GAME_ENGINE.md), [database design](docs/DATABASE_DESIGN.md), [protocol](docs/PROTOCOL.md), and [architecture decisions](docs/adr/)
+- [Architecture](docs/ARCHITECTURE.md), [game engine](docs/GAME_ENGINE.md), [game developer guide](docs/GAME_DEVELOPER_GUIDE.md), [database design](docs/DATABASE_DESIGN.md), [protocol](docs/PROTOCOL.md), and [architecture decisions](docs/adr/)
 - [Design system](docs/DESIGN_SYSTEM.md), [security architecture](docs/SECURITY.md), [testing strategy](docs/TESTING_STRATEGY.md), and [infrastructure](docs/INFRASTRUCTURE.md)
 - [Contributing](CONTRIBUTING.md), [AI-assisted development](AGENTS.md), [security reporting](SECURITY.md), and [changelog](CHANGELOG.md)

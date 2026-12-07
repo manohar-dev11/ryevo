@@ -1,6 +1,6 @@
 # ADR-0005 · Pluggable games and recipient-specific state
 
-**Status.** Accepted constraint. Registry and module interfaces are Phase 1 design decisions.
+**Status.** Accepted and implemented by the [Phase 3 engine](0008-phase-3-shared-game-engine.md).
 
 **Context.** Three games have different rules and visibility. Future games may involve secret cards or roles. Hosting must remain independent of playing.
 
