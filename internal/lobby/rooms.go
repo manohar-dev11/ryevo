@@ -25,8 +25,8 @@ type Game struct {
 
 var previewGames = []game.Definition{
 	{Key: "tic-tac-toe", Name: "Tic-Tac-Toe", MinPlayers: 2, MaxPlayers: 2},
-	{Key: "connect-four", Name: "Connect Four", MinPlayers: 2, MaxPlayers: 2},
-	{Key: "trivia", Name: "Multiplayer Trivia", MinPlayers: 2, MaxPlayers: 8},
+	{Key: "connect-four", Name: "Four in a Row", MinPlayers: 2, MaxPlayers: 2},
+	{Key: "trivia", Name: "Multiplayer Trivia", MinPlayers: 2, MaxPlayers: 12},
 }
 
 func (r *Registry) Catalog() []Game {
@@ -149,8 +149,9 @@ func (r *Registry) Create(ctx context.Context, who guest.Session, key string, op
 	default:
 		return Admission{}, false, ErrInvalid
 	}
+	playerLimit := r.options.definition(options.GameKey).MaxPlayers
 	settings, err := r.options.configure(Settings{
-		GameKey: options.GameKey, PlayerLimit: r.options.definition(options.GameKey).MaxPlayers, SpectatorLimit: 8,
+		GameKey: options.GameKey, PlayerLimit: playerLimit, SpectatorLimit: min(8, roomCapacity-playerLimit),
 	})
 	if !ValidRequestID(key) || err != nil {
 		return Admission{}, false, ErrInvalid

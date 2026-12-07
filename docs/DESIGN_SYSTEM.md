@@ -28,3 +28,5 @@ The foundation dashboard contains a responsive navigation shell, a platform hero
 ## Accessibility
 
 Target WCAG 2.2 AA pending PRD D-08. Use native labeled controls, useful focus order and restoration, and keyboard access to all moves and hosting. Announce important changes in a status region. Keep timers readable without announcing every tick. Test the approved room-wide Trivia timing accommodation before launch. Represent board pieces with distinct marks or text in addition to color. Size touch targets for use on the smallest approved screen and verify text zoom, increased text spacing, reduced motion, theme contrast, and keyboard and screen-reader play. [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+
+The library uses X and O or distinct Jade and Coral disc shapes for the boards. The shared match layout and scoreboard inherit theme tokens. Trivia uses labeled choices, an answer lock status, and a time warning at five seconds or less. CSS honors reduced motion and sound requires an enabled preference and browser interaction. [Gameplay](GAMEPLAY.md)

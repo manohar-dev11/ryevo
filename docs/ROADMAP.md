@@ -22,8 +22,8 @@ Versions, ordering, and pilot release gates are proposed. Phase 0 creates the de
 
 ## Phase 4 · Launch catalog and quality · Target v0.2.0-alpha
 
-- **M4 — Register the production games.** Implement Tic-Tac-Toe (RYE-110), Connect Four (RYE-201), and Multiplayer Trivia (RYE-202) with the shared contract and lazy game views. Trivia also requires question provenance, timing accommodations, and phase-specific visibility. Exit with all three games in one room and approved seat and host behavior across transitions. Depends on M3 and a scoped launch content bank.
-- **M5 — Harden the product.** Extend both themes and accessible responsive layouts through the game flows. Verify browsers, authorization, PostgreSQL migrations, Docker smoke, and recovery. Exit with the PRD acceptance coverage and measured results against the proposed targets, with any deviations resolved or explicitly accepted. Depends on M4 for full catalog testing. Security and deployment tasks can begin after M1.
+- **M4 — Register the production games.** Tic-Tac-Toe (RYE-110), Four in a Row (RYE-201), and Multiplayer Trivia (RYE-202) run on the shared engine with lazy views. The Phase 4 browser suite completes all three games in one room with changing seats and a spectating host. [Gameplay](GAMEPLAY.md)
+- **M5 — Validate release readiness.** Complete the reference-device and browser matrix, approved accessibility and Trivia timing review, release name review, pilot-scale load testing, and operational rehearsals. The Phase 4 suites cover desktop and mobile Chromium, authorization, PostgreSQL guest storage, and Docker smoke. Pilot gates remain in the PRD.
 
 ## Phase 5 · Invitation pilot · Target v0.9.0-beta, then v1.0.0
 

@@ -19,7 +19,11 @@ type Rules struct {
 }
 
 func Registry() *game.Registry {
-	return game.MustRegistry(game.Register(Rules{}), game.Register(Rules{Duel: true}))
+	return game.MustRegistry(Registrations()...)
+}
+
+func Registrations() []game.Registration {
+	return []game.Registration{game.Register(Rules{}), game.Register(Rules{Duel: true})}
 }
 
 type Settings struct {

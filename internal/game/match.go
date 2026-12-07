@@ -161,7 +161,7 @@ func (m *Match) begin(now time.Time) {
 }
 
 func validWindow(window Window, now time.Time) bool {
-	return (window.Kind == Turn || window.Kind == Round || window.Kind == Intermission) &&
+	return (window.Kind == Turn || window.Kind == Round || window.Kind == Reveal || window.Kind == Intermission) &&
 		(window.Deadline.IsZero() || window.Deadline.After(now))
 }
 

@@ -1,6 +1,20 @@
 <script lang="ts">
   type IconName =
-    'logo' | 'home' | 'grid' | 'door' | 'sun' | 'moon' | 'plus' | 'up' | 'people' | 'refresh';
+    | 'logo'
+    | 'home'
+    | 'grid'
+    | 'door'
+    | 'sun'
+    | 'moon'
+    | 'plus'
+    | 'up'
+    | 'people'
+    | 'refresh'
+    | 'tic'
+    | 'discs'
+    | 'quiz'
+    | 'sound'
+    | 'mute';
 
   let { name, size = 20 }: { name: IconName; size?: number } = $props();
 </script>
@@ -44,5 +58,19 @@
     />
   {:else if name === 'refresh'}
     <path d="M19.5 10a7.8 7.8 0 1 0-.7 6.8M19.5 5v5h-5" />
+  {:else if name === 'tic'}
+    <path d="m4 5 6 6m0-6-6 6" /><circle cx="16.5" cy="16.5" r="3.5" />
+  {:else if name === 'discs'}
+    <circle cx="6" cy="18" r="2.5" /><circle cx="12" cy="12" r="2.5" /><circle
+      cx="18"
+      cy="6"
+      r="2.5"
+    />
+  {:else if name === 'quiz'}
+    <rect x="4" y="5" width="16" height="14" rx="2" /><path d="m8 11 2 2 4-4m2 6h1" />
+  {:else if name === 'sound' || name === 'mute'}
+    <path d="M3 9h4l5-4v14l-5-4H3z" />
+    {#if name === 'sound'}<path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />
+    {:else}<path d="m16 10 5 5m0-5-5 5" />{/if}
   {/if}
 </svg>

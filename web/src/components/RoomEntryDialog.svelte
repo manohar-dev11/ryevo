@@ -15,11 +15,13 @@
 
   let {
     mode,
+    initialGameKey = 'tic-tac-toe',
     inviteToken,
     onDismiss,
     onJoined,
   }: {
     mode: 'create' | 'join';
+    initialGameKey?: string;
     inviteToken?: string;
     onDismiss: () => void;
     onJoined: (roomId: string) => void;
@@ -40,6 +42,7 @@
   let createKey: { signature: string; id: string } | undefined;
 
   onMount(() => {
+    gameKey = initialGameKey;
     dialog.showModal();
     void load();
     return () => request?.abort();

@@ -4,6 +4,7 @@
   import { loadGameView } from '../games/registry';
   import type { ClockSample, MatchSnapshot, RoomPhase } from '../lib/match';
   import type { RoomMember } from '../lib/multiplayer';
+  import type { Cue } from '../lib/sound';
 
   let {
     phase,
@@ -14,6 +15,7 @@
     canCommand,
     canRematch,
     canSpectate,
+    playSound,
     send,
   }: {
     phase: Exclude<RoomPhase, 'lobby'>;
@@ -24,6 +26,7 @@
     canCommand: boolean;
     canRematch: boolean;
     canSpectate: boolean;
+    playSound: (cue: Cue) => void;
     send: (type: string, payload?: object) => void;
   } = $props();
   let confirmEnd = $state(false);
@@ -34,6 +37,12 @@
     phase === 'active' && hasProjection ? loadGameView(gameKey, version) : undefined,
   );
   let canAct = $derived(canCommand && phase === 'active' && match.nextActionSequence !== undefined);
+  let previousPhase: RoomPhase | undefined;
+
+  $effect(() => {
+    if (previousPhase && previousPhase !== 'results' && phase === 'results') playSound('finish');
+    previousPhase = phase;
+  });
 
   function play(action: object) {
     if (!canAct) return;
@@ -74,11 +83,13 @@
         <p role="status">Loading game…</p>
       {:then Game}
         <Game
+          {gameKey}
           projection={match.projection}
           players={match.players}
           viewerId={viewer.id}
           {canAct}
           submit={play}
+          {playSound}
         />
       {:catch}
         <p role="alert">Could not load the game. Reload the page to reconnect.</p>

@@ -280,17 +280,22 @@ func (s *state) hostAction(host *member, cmd Command, now time.Time) error {
 		settings.SpectatorLimit = min(settings.SpectatorLimit, roomCapacity-settings.PlayerLimit)
 		if settings.GameKey != s.settings.GameKey {
 			settings.GameOptions = nil
+			watchers := s.count(Spectator) + max(0, s.count(Player)-settings.PlayerLimit)
+			settings.SpectatorLimit = max(settings.SpectatorLimit, watchers)
 		}
-		return s.setSettings(settings)
+		return s.setSettings(settings, nil)
 	case "room.set_settings":
 		if s.match != nil {
 			return ErrPhase
 		}
-		settings, err := payload[Settings](cmd)
+		setup, err := payload[struct {
+			Settings
+			PlayerIDs *[]string `json:"playerIds"`
+		}](cmd)
 		if err != nil {
 			return err
 		}
-		return s.setSettings(settings)
+		return s.setSettings(setup.Settings, setup.PlayerIDs)
 	case "room.transfer_host", "room.remove":
 		input, err := payload[struct {
 			ID string `json:"targetMemberId"`
@@ -373,7 +378,7 @@ func (s *state) setRole(m *member, role string, now time.Time) error {
 	return nil
 }
 
-func (s *state) setSettings(settings Settings) error {
+func (s *state) setSettings(settings Settings, playerIDs *[]string) error {
 	switching := settings.GameKey != s.settings.GameKey
 	if !switching && len(settings.GameOptions) == 0 {
 		settings.GameOptions = s.settings.GameOptions
@@ -382,32 +387,61 @@ func (s *state) setSettings(settings Settings) error {
 	if err != nil {
 		return err
 	}
-	overflow := max(0, s.count(Player)-settings.PlayerLimit)
-	if (!switching && overflow != 0) || s.count(Spectator)+overflow > settings.SpectatorLimit {
-		return &Fault{Code: "CAPACITY_CONFLICT", Message: "Move members before reducing the seat limits."}
+	players, err := s.lobbyPlayers(settings, playerIDs, switching)
+	if err != nil {
+		return err
 	}
-	if overflow != 0 {
-		left := settings.PlayerLimit
-		if host := s.byID(s.host); host != nil && host.role == Player {
-			left--
+	rosterChanged := false
+	for _, m := range s.members {
+		role := Spectator
+		if players[m.id] {
+			role = Player
 		}
-		for _, m := range s.orderedMembers() {
-			if m.role != Player || m.id == s.host {
-				continue
-			}
-			if left > 0 {
-				left--
-			} else {
-				m.role = Spectator
-			}
+		if m.role != role {
+			m.role = role
+			rosterChanged = true
 		}
 	}
-	if switching || s.settings.PlayerLimit != settings.PlayerLimit || s.settings.SpectatorLimit != settings.SpectatorLimit ||
+	if rosterChanged || switching || s.settings.PlayerLimit != settings.PlayerLimit || s.settings.SpectatorLimit != settings.SpectatorLimit ||
 		!bytes.Equal(s.settings.GameOptions, settings.GameOptions) {
 		s.settings = settings
 		s.resetReady()
 	}
 	return nil
+}
+
+// Resolve a complete roster before changing any membership. The host's room
+// mode is independent and can be changed through room.set_host_mode.
+func (s *state) lobbyPlayers(settings Settings, requested *[]string, switching bool) (map[string]bool, error) {
+	players := make(map[string]bool, settings.PlayerLimit)
+	hostPlays := s.byID(s.host).role == Player
+	if requested != nil {
+		if len(*requested) > settings.PlayerLimit {
+			return nil, ErrFull
+		}
+		for _, id := range *requested {
+			if players[id] || s.byID(id) == nil {
+				return nil, ErrInvalid
+			}
+			players[id] = true
+		}
+		if players[s.host] != hostPlays {
+			return nil, ErrForbidden
+		}
+	} else {
+		if hostPlays {
+			players[s.host] = true
+		}
+		for _, m := range s.orderedMembers() {
+			if m.role == Player && (!switching || len(players) < settings.PlayerLimit) {
+				players[m.id] = true
+			}
+		}
+	}
+	if len(players) > settings.PlayerLimit || len(s.members)-len(players) > settings.SpectatorLimit {
+		return nil, &Fault{Code: "CAPACITY_CONFLICT", Message: "Choose a roster that fits both seat limits."}
+	}
+	return players, nil
 }
 
 func (s *state) resetReady() {

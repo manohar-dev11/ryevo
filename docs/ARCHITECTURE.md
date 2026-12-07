@@ -39,6 +39,10 @@ The same owner handles admission, socket presence, room commands, and gameplay. 
 
 Allow one primary socket per membership in a room. A newer attach supersedes the old generation. Verify generation on commands and disconnect callbacks so an old tab cannot mutate state or release the new socket's seat. Session invalidation closes affected sockets and drops pending delivery for them. A room never waits for network writes or for another room to finish an action. Document slow storage separately because a transaction can delay its own room.
 
+### Phase 4 library
+
+The Go composition root registers two board modules and Multiplayer Trivia. The boards share series progression and immediate move validation. Trivia embeds a local question bank and uses the same action windows for simultaneous answers, reveal, and intermission. The frontend loads board and Trivia views on demand. The host can change the next roster and both room limits in one lobby command. One owner validates the update against live membership and host mode before publishing it. [Phase 4 ADR](adr/0009-phase-4-production-rosters-and-trivia.md)
+
 ## Room lifetime and recovery
 
 The room moves from lobby through countdown and active play to results. The host can return everyone to the lobby or rematch after fresh readiness. Room ID and invitation survive game switches. Members keep their room identities while each match freezes its roster and assigns a fresh ID. Host authority belongs to a room member in either role. [Game lifecycle and policy defaults](GAME_ENGINE.md#room-and-match-lifecycle)

@@ -449,9 +449,8 @@ button:disabled {
 }
 
 .card-visual {
-  position: relative;
   overflow: hidden;
-  aspect-ratio: 2.04;
+  aspect-ratio: 16 / 9;
   background: #252641;
 }
 
@@ -469,19 +468,6 @@ button:disabled {
   object-fit: cover;
 }
 
-.planned-label {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  border: 1px solid #a6a9c7;
-  border-radius: 5px;
-  padding: 2px 8px;
-  color: #f6f7ff;
-  background: #191b2a;
-  font-size: 11px;
-  font-weight: 700;
-}
-
 .card-content {
   display: flex;
   flex: 1;
@@ -490,6 +476,9 @@ button:disabled {
 }
 
 .card-category {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--brand-text);
   font-size: 12px;
   font-weight: 670;
@@ -516,6 +505,13 @@ button:disabled {
   margin-top: 15px;
   color: var(--soft);
   font-size: 13px;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .site-footer {

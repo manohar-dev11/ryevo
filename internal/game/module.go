@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	MaxPlayers       = 8
+	MaxPlayers       = 12
 	MaxSettingsBytes = 2 << 10
 	MaxActionBytes   = 4 << 10
 	MaxViewBytes     = 48 << 10
@@ -28,11 +28,17 @@ var (
 
 // IntegerOption describes a public setting the shared lobby form can edit.
 type IntegerOption struct {
-	Key     string `json:"key"`
-	Label   string `json:"label"`
-	Min     int    `json:"min"`
-	Max     int    `json:"max"`
-	Default int    `json:"default"`
+	Key     string          `json:"key"`
+	Label   string          `json:"label"`
+	Min     int             `json:"min"`
+	Max     int             `json:"max"`
+	Default int             `json:"default"`
+	Choices []IntegerChoice `json:"choices,omitempty"`
+}
+
+type IntegerChoice struct {
+	Value int    `json:"value"`
+	Label string `json:"label"`
 }
 
 type Definition struct {
@@ -71,6 +77,7 @@ const (
 	Countdown    TimerKind = "countdown"
 	Turn         TimerKind = "turn"
 	Round        TimerKind = "round"
+	Reveal       TimerKind = "reveal"
 	Intermission TimerKind = "intermission"
 	MatchLimit   TimerKind = "match"
 )
@@ -193,8 +200,11 @@ func NewRegistry(entries ...Registration) (*Registry, error) {
 				return nil, errors.New("invalid game option")
 			}
 			seen[option.Key] = true
+			if !option.validChoices() {
+				return nil, errors.New("invalid game option choices")
+			}
 		}
-		entry.definition.Options = slices.Clone(d.Options)
+		entry.definition.Options = cloneOptions(d.Options)
 		registry.entries[d.Key] = &entry
 		registry.order = append(registry.order, d.Key)
 	}
@@ -229,8 +239,33 @@ func (r *Registry) Definitions() []Definition {
 
 func (r *Registration) Definition() Definition {
 	value := r.definition
-	value.Options = slices.Clone(value.Options)
+	value.Options = cloneOptions(value.Options)
 	return value
+}
+
+func (o IntegerOption) validChoices() bool {
+	if len(o.Choices) == 0 {
+		return true
+	}
+	if len(o.Choices) > 16 {
+		return false
+	}
+	seen := make(map[int]bool, len(o.Choices))
+	for _, choice := range o.Choices {
+		if choice.Value < o.Min || choice.Value > o.Max || choice.Label == "" || len(choice.Label) > 80 || seen[choice.Value] {
+			return false
+		}
+		seen[choice.Value] = true
+	}
+	return seen[o.Default]
+}
+
+func cloneOptions(options []IntegerOption) []IntegerOption {
+	result := slices.Clone(options)
+	for i := range result {
+		result[i].Choices = slices.Clone(result[i].Choices)
+	}
+	return result
 }
 
 // Settings returns normalized, public configuration. Private setup belongs in Start.

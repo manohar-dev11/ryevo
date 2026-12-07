@@ -1,12 +1,15 @@
 import type { Component } from 'svelte';
 import type { MatchPlayer } from '../lib/match';
+import type { Cue } from '../lib/sound';
 
 export interface GameViewProps {
+  gameKey: string;
   projection: Record<string, unknown>;
   players: readonly MatchPlayer[];
   viewerId: string;
   canAct: boolean;
   submit: (action: object) => void;
+  playSound: (cue: Cue) => void;
 }
 
 type Entry = {
@@ -14,7 +17,12 @@ type Entry = {
   load: () => Promise<{ default: Component<GameViewProps> }>;
 };
 
-const games = new Map<string, Entry>();
+const board = { version: 1, load: () => import('./BoardGame.svelte') };
+const games = new Map<string, Entry>([
+  ['tic-tac-toe', board],
+  ['connect-four', board],
+  ['trivia', { version: 1, load: () => import('./TriviaGame.svelte') }],
+]);
 
 if (import.meta.env.DEV && import.meta.env.MODE === 'e2e') {
   const fixture = { version: 1, load: () => import('./FixtureGame.svelte') };

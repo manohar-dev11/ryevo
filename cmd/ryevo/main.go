@@ -16,6 +16,8 @@ import (
 
 	"ryevo/internal/config"
 	"ryevo/internal/game"
+	"ryevo/internal/games/boards"
+	"ryevo/internal/games/trivia"
 	"ryevo/internal/guest"
 	"ryevo/internal/httpapi"
 	"ryevo/internal/lobby"
@@ -50,7 +52,19 @@ func main() {
 }
 
 func productionGames() *game.Registry {
-	return game.MustRegistry()
+	return game.MustRegistry(productionRegistrations()...)
+}
+
+func productionRegistrations() []game.Registration {
+	quiz, err := trivia.New()
+	if err != nil {
+		panic(err)
+	}
+	return []game.Registration{
+		game.Register(boards.TicTacToe()),
+		game.Register(boards.FourInARow()),
+		game.Register(quiz),
+	}
 }
 
 func run(ctx context.Context, cfg config.Config, logger *slog.Logger, games *game.Registry) error {

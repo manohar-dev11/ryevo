@@ -20,10 +20,10 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 ## Epic RYE-E03 · Shared engine and gameplay
 
 - **RYE-109 · P0 · Deliver the shared multiplayer game engine (Phase 3).** Depends on RYE-102/104/107/108. The engine handles typed rules, validated actions and settings, deadlines, departures, reconnect, result finalization, and lazy game views through the room owner. Two internal fixtures verify full matches, replays, role visibility, and game switching. Live state and results are process-local. [Engine contract](GAME_ENGINE.md) · [Testing strategy](TESTING_STRATEGY.md)
-- **RYE-110 · P0 · Deliver Tic-Tac-Toe (Phase 4).** Depends on RYE-107/109. **Accept when** all terminal and illegal move cases pass, two guests can play, an independent spectator can follow with either host arrangement, and a rematch uses the same room. AC-02–AC-04/09.
+- **RYE-110 · P0 · Deliver Tic-Tac-Toe (Phase 4).** Implemented with timed and untimed best-of series, both host arrangements, and role-aware reconnects. Go tests cover all eight winning lines and draws. Browser coverage verifies same-room play. AC-02–AC-04/09.
 - **RYE-111 · P0 · Verify Phase 2 end to end.** Depends on RYE-106/107/108. Verify independent browser contexts, both host modes, invitation joins, seat and ready changes, reconnect, takeover, leave, and closure with SQLite. [Playwright suite](../web/e2e/)
-- **RYE-201 · P0 · Implement Connect Four (Phase 4).** Depends on RYE-109/111. **Accept when** the separate module and lazy game view implement gravity, full-column handling, all win directions, draws, and spectator views with no core engine redesign. AC-04/10/15.
-- **RYE-202 · P0 · Implement Multiplayer Trivia and source launch content (Phase 4).** Depends on RYE-109/111 and decisions on question set and timing. **Accept when** timed answers and reveal produce correct scores and ties, private information stays absent in every unauthorized projection, and the approved source and attribution records exist. AC-04/11, SEC-005.
+- **RYE-201 · P0 · Implement Four in a Row (Phase 4).** Implemented with server gravity, all win directions, full-column rejection, draws, series, and a lazy board view. Public name clearance remains a release task. AC-04/10/15. [Gameplay](GAMEPLAY.md)
+- **RYE-202 · P0 · Implement Multiplayer Trivia and source launch content (Phase 4).** Implemented for 2–12 players with a 160-question bank, scored reveals, timing settings, and raw-wire privacy tests. Pilot review covers timing accommodations and content. AC-04/11, SEC-005. [Question bank and scoring](GAMEPLAY.md#multiplayer-trivia)
 
 ## Epic RYE-E04 · Product quality and production readiness
 
