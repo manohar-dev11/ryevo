@@ -16,7 +16,11 @@ Issue a cryptographically random opaque guest secret with at least 128 bits of e
 
 For browser REST mutations verify `Origin` against the configured app origin and enforce JSON and same-origin session requests. On every WebSocket upgrade allow only the configured origin and matching version. Authenticate before attachment and periodically validate active sessions in addition to per-command validation. Apply server-side per-action rights and member scopes. Host transfer changes only room permissions. No bearer credential belongs in a query string, client log, or telemetry event. The invitation fragment is redeemed via POST. [OWASP WebSocket Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html)
 
-Phase 2 generates room codes with ten random symbols from an unambiguous 32-symbol alphabet, and invitation tokens with at least 128 bits of entropy. Live invitation credentials remain in room memory. The guest verifier key is configured independently and is held in private environment configuration in production. Changing that key invalidates previous guest tokens. Only current hosts can fetch shareable invitation values through Ryevo. Guests may forward invitations they already possess.
+Phase 2 generates room codes with ten random symbols from an unambiguous 32-symbol alphabet, and invitation tokens with at least 128 bits of entropy. Live invitation credentials remain in room memory. The guest verifier key is held in private environment configuration. Changing the key invalidates current guest tokens. Only current hosts can fetch shareable invitation values through Ryevo. Guests may forward invitations they already possess.
+
+The Render alpha optionally requires a separate 256-bit shared code to enroll a guest, even when the guest already has a room invitation. The server compares the code in constant time for equal-length inputs and derives the session verifier key from both secrets when the gate is enabled. Only the boolean enrollment requirement goes into public metadata. The app keeps code input in the form and sends it over same-origin HTTPS. For permanent revocation when changing enrollment policy, rotate the session key as well as the access code. [Render rollout and rotation](RENDER_ALPHA.md)
+
+The production app sets HSTS and allows same-origin fetches and the exact public WSS endpoint in its Content Security Policy. Host, forwarding headers, and query parameters cannot set the allowed origin or the base of shareable links.
 
 ## Match visibility and replay
 
@@ -30,7 +34,9 @@ The host's lobby roster command verifies each listed member and both role caps b
 
 ## Rate limiting and abuse
 
-Phase 2 limits each room to 16 members, the process to 128 rooms and 512 WebSocket handlers, and the guest store to 8,192 sessions. Each guest may create six rooms and attempt 12 joins per minute, subject to broader per-address and global quotas. Each socket may process 20 application messages per second. The limiter has bounded memory and uses the transport peer address. A reverse proxy sharing that address shares its network quotas. Measure and tune quotas before external rollout. [Protocol limits](PROTOCOL.md#transport-limits-and-versioning)
+Each room allows 16 members and the guest store allows 8,192 active sessions. Each guest may create six rooms and attempt 12 joins per minute, subject to per-address and global quotas. Development allows up to 128 rooms, 512 socket handlers, and 20 application messages per second on a socket.
+
+Production limits the process to 16 rooms and 64 socket handlers and each socket to 12 application messages per second. Each minute it admits up to 360 authenticated-route requests per peer and 480 service-wide before guest store lookup, up to 64 enrollment requests per peer and 96 service-wide, and up to 12 incorrect codes per peer and 60 service-wide before returning 429. The limiter has bounded memory and keys network quotas by the transport peer address. Requests arriving through the same reverse proxy can share that quota. [Protocol limits](PROTOCOL.md#transport-limits-and-versioning)
 
 Game configuration uses at most 2 KiB, a game action at most 4 KiB, and a projected game view at most 48 KiB within a full snapshot. Each member retains up to 128 accepted receipts. The owner uses one deadline timer and a coalesced wake channel. [Architecture](ARCHITECTURE.md#ownership-and-concurrency)
 

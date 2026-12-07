@@ -16,6 +16,10 @@ Phase 4 adds the playable library. Both board games support timed or untimed bes
 - Docker deployment, GitHub Actions CI/CD, and GitHub Projects issue tracking.
 - DiscordGo and Discord OAuth2 for future Discord integration.
 
+## Private alpha deployment
+
+The [Render runbook](docs/RENDER_ALPHA.md) covers deploying one Free Docker service with PostgreSQL, enabling the alpha access code, and checking live guest play over HTTPS and WSS.
+
 ## Run locally on Windows
 
 Install Go 1.26 or later and Node.js 22.13 or later on the Node 22 LTS line. In PowerShell at the repository root, start the backend.
@@ -39,16 +43,17 @@ Open `http://127.0.0.1:5173`. Vite proxies `/api`, `/ws`, `/health`, and `/ready
 Set process variables in PowerShell with `$env:NAME = 'value'`. The [example configuration](.env.example) lists the backend settings. Go reads the process environment.
 
 - `RYEVO_ENV` selects `development` (default), `test`, or `production`.
-- `RYEVO_HTTP_ADDR` defaults to `127.0.0.1:8080` in development and test and `:8080` in production.
+- `RYEVO_HTTP_ADDR` overrides the local listen address. The defaults are `127.0.0.1:8080` in development and test and `0.0.0.0:8080` in production. On Render, the server binds to `0.0.0.0` at Render's `PORT`.
 - `RYEVO_LOG_LEVEL` defaults to `INFO`. `DEBUG`, `WARN`, and `ERROR` are supported.
 - `RYEVO_VERSION` defaults to `0.1.0-dev` and appears in `/api/v1/info` and the connected dashboard footer.
 - `RYEVO_STATIC_DIR` is optional locally and required in production. Set it to the built frontend directory.
 - `RYEVO_CORS_ORIGINS` accepts comma-separated exact origins in development only. The Vite proxy works with this setting empty.
 - `RYEVO_DEV_API_TARGET` changes the Vite proxy target for custom local ports. Set it in the Vite terminal before starting the frontend.
 - `RYEVO_SQLITE_PATH` defaults to `data/ryevo.sqlite` in development and `:memory:` in test.
-- `RYEVO_PUBLIC_ORIGIN` sets the exact trusted browser origin. The development defaults cover the loopback Vite and standalone Go addresses. Set it when using a custom Vite port and for production multiplayer.
-- `RYEVO_DATABASE_URL` enables multiplayer in production with PostgreSQL. Also configure an HTTPS `RYEVO_PUBLIC_ORIGIN` and `RYEVO_SESSION_KEY`. A production build without the database URL serves the dashboard preview.
+- `RYEVO_PUBLIC_ORIGIN` sets the exact trusted browser origin. The development defaults cover the loopback Vite and standalone Go addresses. Set it for a custom Vite port or when hosting production outside Render. Render supplies the default HTTPS origin in `RENDER_EXTERNAL_URL`.
+- `RYEVO_DATABASE_URL` enables production multiplayer with PostgreSQL and is required on Render. Configure the session key and trusted HTTPS origin as well. A local production build without the database URL can serve the dashboard preview.
 - `RYEVO_SESSION_KEY` takes 32 base64-encoded random bytes. Development can generate an in-memory key. Keep an explicit key in private configuration to recover guest sessions across restarts.
+- `RYEVO_ALPHA_ACCESS_CODE` optionally requires a shared code for new guests. The Render Blueprint generates a separate 32-byte base64 secret and enables the gate by default.
 - `RYEVO_RECONNECT_GRACE` defaults to `60s`. `RYEVO_ROOM_IDLE` defaults to `30m` and governs empty room expiry.
 
 Guest records persist in the configured database. Rooms, live matches, and the latest room results live in the server process. Restarting the server ends rooms and invalidates their invitations.
@@ -70,6 +75,8 @@ Pop-Location
 ```
 
 Install Playwright Chromium once with `npx.cmd playwright install chromium` from `web`, or set `$env:RYEVO_CHROME_PATH` to an installed Chrome executable. From `web`, `npm.cmd run test:e2e` starts the Go test harness and Vite on loopback ports 18080 and 15173 with an in-memory SQLite store. Run `npm.cmd run test:e2e -- library.spec.ts` to exercise the three production games. Set `RYEVO_TEST_POSTGRES_URL` to a disposable database connection string to enable the PostgreSQL guest session contract test. The hosted Linux workflow runs `go test -race ./cmd/... ./internal/...`.
+
+After `npm.cmd run build` from `web`, run `npm.cmd run test:alpha` to repeat the production game suite against the Go-served bundle over HTTPS and WSS. This loopback fixture uses ports 18440 and 18443 and a temporary in-memory guest store.
 
 With `web/dist` built, use a fresh PowerShell terminal to exercise the production serving path locally.
 

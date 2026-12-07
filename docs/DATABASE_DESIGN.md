@@ -4,6 +4,8 @@ The [guest sessions migration](../internal/guest/migrations/001_guest_sessions.s
 
 ## Persistence boundaries
 
+The Render alpha stores only guest sessions in its dedicated PostgreSQL database. The app runs the additive guest migration on startup, and expired records are deleted periodically. Free PostgreSQL persists guest records across web service restarts until the database expires. [Render alpha runbook](RENDER_ALPHA.md)
+
 Use a separate SQLite file per local environment and test run. Use PostgreSQL with an application role and a separate migration role in production. Test both against the same repository contract. Persist state needed to reconstruct admitted rooms and their current match, record a result once, and acknowledge accepted mutations consistently. Connected sockets, outbound queues, timers, stream IDs, stream revisions, and transient presence live in the process. A checkpoint contains canonical private game state and server deadlines, independent of any connection or projected view.
 
 ## Logical records
