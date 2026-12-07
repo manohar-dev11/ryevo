@@ -27,6 +27,7 @@ export default defineConfig({
         RYEVO_SQLITE_PATH: ':memory:',
         RYEVO_DATABASE_URL: '',
         RYEVO_SESSION_KEY: '',
+        RYEVO_ALPHA_ACCESS_CODE: '',
         RYEVO_STATIC_DIR: '',
         RYEVO_HTTP_ADDR: '127.0.0.1:18080',
         RYEVO_PUBLIC_ORIGIN: browserOrigin,

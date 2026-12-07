@@ -14,7 +14,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run src --maxWorkers=1",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:alpha": "playwright test --config playwright.alpha.config.ts"
   },
   "dependencies": {
     "svelte": "5.60.2"

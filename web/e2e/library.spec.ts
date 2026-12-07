@@ -1,4 +1,6 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test';
+
+const fixtureAlphaCode = Buffer.alloc(32).toString('base64');
 
 interface WireState {
   streamId: string;
@@ -126,16 +128,27 @@ async function boardMoves(players: [Page, Page], labels: string[], keyboard = fa
   }
 }
 
+async function enroll(dialog: Locator, name: string, https: boolean) {
+  await dialog.getByLabel('Guest nickname').fill(name);
+  if (https) await dialog.getByLabel('Alpha access code').fill(fixtureAlphaCode);
+}
+
 test('six guests play the production library with a spectating host in one room', async ({
   browser,
   baseURL,
 }, info) => {
   test.setTimeout(150_000);
-  const hostContext = await browser.newContext({ baseURL, viewport: { width: 1280, height: 850 } });
+  const https = baseURL?.startsWith('https:') ?? false;
+  const hostContext = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: https,
+    viewport: { width: 1280, height: 850 },
+  });
   const contexts = await Promise.all(
     Array.from({ length: 6 }, (_, i) =>
       browser.newContext({
         baseURL,
+        ignoreHTTPSErrors: https,
         viewport: i === 0 ? { width: 320, height: 740 } : { width: 1080, height: 800 },
       }),
     ),
@@ -143,17 +156,51 @@ test('six guests play the production library with a spectating host in one room'
   try {
     await Promise.all([hostContext, ...contexts].map(observe));
     const host = await hostContext.newPage();
-    await host.goto('/');
+    const pageResponse = await host.goto('/');
+    if (https) {
+      expect(pageResponse?.headers()['strict-transport-security']).toBe('max-age=31536000');
+      expect(await (await host.request.get('/health')).json()).toEqual({ status: 'ok' });
+      expect(await (await host.request.get('/ready')).json()).toEqual({ status: 'ready' });
+    }
     await host.getByRole('button', { name: 'Play Tic-Tac-Toe', exact: true }).click();
     const create = host.getByRole('dialog');
     await expect(create.getByRole('combobox', { name: 'Game', exact: true })).toHaveValue(
       'tic-tac-toe',
     );
-    await create.getByLabel('Guest nickname').fill('Rory');
+    await enroll(create, 'Rory', https);
     await create.getByLabel('Participation').selectOption('spectator');
-    await create.getByRole('button', { name: 'Create room', exact: true }).click();
+    const submit = create.getByRole('button', { name: 'Create room', exact: true });
+    if (https) {
+      await create.getByLabel('Alpha access code').fill('incorrect fixture');
+      await submit.click();
+      await expect(create.getByRole('alert')).toHaveText('Enter the private alpha access code.');
+      expect(
+        (await hostContext.cookies()).some((cookie) => cookie.name.endsWith('ryevo_session')),
+      ).toBe(false);
+      await create.getByLabel('Alpha access code').fill(fixtureAlphaCode);
+    }
+    await submit.click();
     await expect(host.getByText('Room connected', { exact: true })).toBeVisible();
     const invite = await host.getByLabel('Invitation link', { exact: true }).inputValue();
+    if (https) {
+      expect(invite.startsWith(`${baseURL}/join#invite=`)).toBe(true);
+      const cookie = (await hostContext.cookies()).find(
+        ({ name }) => name === '__Host-ryevo_session',
+      );
+      expect([cookie?.secure, cookie?.httpOnly, cookie?.sameSite, cookie?.path]).toEqual([
+        true,
+        true,
+        'Lax',
+        '/',
+      ]);
+      expect(
+        await host.evaluate(() =>
+          (window as RoomTestWindow).roomTestSocket?.url.startsWith(
+            `wss://${location.host}/ws/v1/rooms/`,
+          ),
+        ),
+      ).toBe(true);
+    }
     const code = await host.getByLabel('Room code', { exact: true }).inputValue();
     const roomRoute = new URL(host.url()).pathname;
     const names = ['Lane', 'Ezra', 'Mina', 'Jules', 'Kim', 'Sam'];
@@ -163,7 +210,7 @@ test('six guests play the production library with a spectating host in one room'
       friends.push(page);
       await page.goto(invite);
       const join = page.getByRole('dialog');
-      await join.getByLabel('Guest nickname').fill(names[i]);
+      await enroll(join, names[i], https);
       await join.getByLabel('Participation').selectOption('spectator');
       await join.getByRole('button', { name: 'Join room', exact: true }).click();
       await expect(page.getByText('Room connected', { exact: true })).toBeVisible();
@@ -329,8 +376,13 @@ test('a playing host completes a board game and starts a fresh rematch', async (
   baseURL,
 }) => {
   test.setTimeout(75_000);
-  const hostContext = await browser.newContext({ baseURL });
-  const guestContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 780 } });
+  const https = baseURL?.startsWith('https:') ?? false;
+  const hostContext = await browser.newContext({ baseURL, ignoreHTTPSErrors: https });
+  const guestContext = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: https,
+    viewport: { width: 390, height: 780 },
+  });
   try {
     await observe(hostContext);
     const host = await hostContext.newPage();
@@ -342,14 +394,14 @@ test('a playing host completes a board game and starts a fresh rematch', async (
     await expect(host.getByRole('dialog')).toHaveCount(0);
     await host.getByRole('button', { name: 'Play Four in a Row', exact: true }).click();
     const dialog = host.getByRole('dialog');
-    await dialog.getByLabel('Guest nickname').fill('Bea');
+    await enroll(dialog, 'Bea', https);
     await dialog.getByRole('button', { name: 'Create room', exact: true }).click();
     await expect(host.getByText('Play & Host', { exact: true })).toBeVisible();
     const roomPath = new URL(host.url()).pathname;
     const link = await host.getByLabel('Invitation link', { exact: true }).inputValue();
     await guest.goto(link);
     const join = guest.getByRole('dialog');
-    await join.getByLabel('Guest nickname').fill('Ash');
+    await enroll(join, 'Ash', https);
     await join.getByRole('button', { name: 'Join room', exact: true }).click();
     await expect(guest.getByText('Room connected', { exact: true })).toBeVisible();
     await ready(host, [host, guest]);

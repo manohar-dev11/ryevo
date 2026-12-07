@@ -81,6 +81,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run build
+      - run: npm run test:alpha
       - uses: actions/upload-artifact@v7
         with:
           name: spectator-match-screenshots
@@ -92,6 +94,20 @@ jobs:
   container:
     runs-on: ubuntu-latest
     needs: [backend, frontend]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ryevo
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: ryevo_alpha_ci
+        ports:
+          - 127.0.0.1:15432:5432
+        options: >-
+          --health-cmd "pg_isready -U ryevo -d ryevo_alpha_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v6
       - name: Build release image
@@ -107,3 +123,38 @@ jobs:
           curl --fail --silent http://127.0.0.1:18080/api/v1/info | grep '"multiplayer":false'
           curl --fail --silent --header 'Accept: text/html' http://127.0.0.1:18080/discover | grep 'id="app"'
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' --header 'Accept: text/html' http://127.0.0.1:18080/api/v1/unknown)" = 404
+      - name: Verify Render configuration and guest persistence
+        run: |
+          origin='https://ryevo-alpha.example.test'
+          base='http://127.0.0.1:18081'
+          fixture_code=$(head -c 32 /dev/zero | base64)
+          headers=$(mktemp)
+          container=$(docker run --detach --network host --read-only \
+            --env PORT=18081 --env RENDER=true --env RENDER_EXTERNAL_URL="$origin" \
+            --env GOMEMLIMIT=320MiB \
+            --env 'RYEVO_DATABASE_URL=postgres://ryevo:fixture@127.0.0.1:15432/ryevo_alpha_ci?sslmode=disable' \
+            --env RYEVO_SESSION_KEY="$fixture_code" --env RYEVO_ALPHA_ACCESS_CODE="$fixture_code" ryevo:ci)
+          trap 'docker logs "$container"; docker rm --force "$container"; rm -f "$headers"' EXIT
+          wait_healthy() {
+            timeout 50s bash -c 'until test "$(docker inspect --format "{{.State.Health.Status}}" "$1")" = healthy; do sleep 1; done' _ "$container"
+          }
+          wait_healthy
+          curl --fail --silent "$base/health" | jq -e '.status == "ok"' >/dev/null
+          curl --fail --silent "$base/ready" | jq -e '.status == "ready"' >/dev/null
+          curl --fail --silent "$base/api/v1/info" | jq -e '.features == {multiplayer: true, alphaAccessRequired: true}' >/dev/null
+          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["connect-four", "tic-tac-toe", "trivia"]' >/dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header "Origin: $origin" --json '{"displayName":"Fixture"}' "$base/api/v1/guest/sessions")" = 403
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header 'Origin: https://other.example.test' "$base/ws/v1/rooms/fixture")" = 403
+          guest=$(curl --fail --silent --dump-header "$headers" --header "Origin: $origin" \
+            --json "$(jq -nc --arg code "$fixture_code" '{displayName:"Fixture",alphaCode:$code}')" \
+            "$base/api/v1/guest/sessions")
+          grep -Ei '^set-cookie: __Host-ryevo_session=.*; Path=/;.*; HttpOnly; Secure; SameSite=Lax' "$headers" >/dev/null
+          cookie=$(sed -nE 's/^[Ss]et-[Cc]ookie: (__Host-ryevo_session=[^;]+);.*/\1/p' "$headers")
+          curl --fail --silent --header "Cookie: $cookie" --header "Origin: $origin" \
+            --header 'Idempotency-Key: ci-alpha-room' --json '{"gameKey":"tic-tac-toe","hostMode":"play"}' \
+            "$base/api/v1/rooms" | jq -e --arg origin "$origin" '.invitation.inviteUrl | startswith($origin + "/join#invite=")' >/dev/null
+          docker restart "$container" >/dev/null
+          wait_healthy
+          test "$(curl --fail --silent --header "Cookie: $cookie" "$base/api/v1/guest/session")" = "$guest"
