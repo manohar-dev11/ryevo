@@ -141,16 +141,18 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-.match-panel,
-.match-timers {
+.match-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
   gap: 12px;
+  overflow-wrap: anywhere;
 }
 
 .match-timers {
   display: flex;
   flex-wrap: wrap;
+  gap: 12px;
 }
 
 .match-clock {

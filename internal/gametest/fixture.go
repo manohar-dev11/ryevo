@@ -84,7 +84,8 @@ func (r Rules) Start(ctx game.Setup, c Settings) (game.Opening[*state], error) {
 	for _, p := range ctx.Players {
 		s.order = append(s.order, p.MemberID)
 		if !r.Duel {
-			s.cards[p.MemberID] = "private-card-" + p.MemberID
+			// Use a long, unbroken identifier to exercise mobile text reflow.
+			s.cards[p.MemberID] = "private-card-" + p.MemberID + p.MemberID
 		}
 	}
 	if r.Duel && ctx.Rematch {
