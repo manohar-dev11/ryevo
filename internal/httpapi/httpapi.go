@@ -13,6 +13,7 @@ type Options struct {
 	Version     string
 	CORSOrigins []string
 	Assets      fs.FS
+	Multiplayer *Multiplayer
 }
 
 type App struct {
@@ -40,9 +41,12 @@ func New(options Options) *App {
 	mux.HandleFunc("/api/v1/info", getOnly(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, info{
 			Name: "Ryevo", Tagline: "One room. Endless play.", Version: options.Version,
-			APIVersion: "v1", Features: features{Multiplayer: false},
+			APIVersion: "v1", Features: features{Multiplayer: options.Multiplayer != nil},
 		})
 	}))
+	if options.Multiplayer != nil {
+		options.Multiplayer.register(mux)
+	}
 	mux.HandleFunc("/", staticFiles(options.Assets))
 	app.handler = withRequestLogAndRecovery(options.Logger, withCORS(options.CORSOrigins, mux))
 	return app

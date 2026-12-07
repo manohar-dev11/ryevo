@@ -13,13 +13,15 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --maxWorkers=1"
+    "test": "vitest run src --maxWorkers=1",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "svelte": "5.60.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.65.1",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "22.20.7",

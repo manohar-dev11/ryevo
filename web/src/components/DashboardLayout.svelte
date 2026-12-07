@@ -19,9 +19,9 @@
   } = $props();
 
   const shortcuts = [
-    { title: 'Home', href: '#home', icon: 'home' },
-    { title: 'Discover', href: '#discover', icon: 'grid' },
-    { title: 'Rooms', href: '#rooms', icon: 'door' },
+    { title: 'Home', href: '/#home', icon: 'home' },
+    { title: 'Discover', href: '/#discover', icon: 'grid' },
+    { title: 'Rooms', href: '/#rooms', icon: 'door' },
   ] as const;
   const labels: Record<Status, string> = {
     loading: 'Connecting',
@@ -35,7 +35,7 @@
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div class="shell" id="home">
   <aside class="sidebar">
-    <a class="wordmark" href="#home" aria-label="Ryevo home">
+    <a class="wordmark" href="/#home" aria-label="Ryevo home">
       <span class="brand-mark"><Icon name="logo" size={24} /></span>
       <span>Ryevo<span class="brand-dot">.</span></span>
     </a>
@@ -47,13 +47,13 @@
         </a>
       {/each}
     </nav>
-    <div class="sidebar-foot">Platform preview</div>
+    <div class="sidebar-foot">Multiplayer lobbies</div>
   </aside>
 
   <div class="workspace">
     <header class="topbar">
       <span class="breadcrumb">Overview</span>
-      <a class="wordmark mobile-brand" href="#home" aria-label="Ryevo home">
+      <a class="wordmark mobile-brand" href="/#home" aria-label="Ryevo home">
         <span class="brand-mark"><Icon name="logo" size={21} /></span>
         <span>Ryevo<span class="brand-dot">.</span></span>
       </a>

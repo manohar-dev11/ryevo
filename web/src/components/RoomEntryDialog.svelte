@@ -1,0 +1,162 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import {
+    createGuest,
+    createRoom,
+    currentGuest,
+    joinRoom,
+    listGames,
+    messageFor,
+    MultiplayerError,
+    type GameOption,
+    type Guest,
+    type Role,
+  } from '../lib/multiplayer';
+
+  let {
+    mode,
+    inviteToken,
+    onDismiss,
+    onJoined,
+  }: {
+    mode: 'create' | 'join';
+    inviteToken?: string;
+    onDismiss: () => void;
+    onJoined: (roomId: string) => void;
+  } = $props();
+
+  let dialog: HTMLDialogElement;
+  let guest = $state<Guest | null>(null);
+  let games = $state<GameOption[]>([]);
+  let loading = $state(true);
+  let unavailable = $state(false);
+  let busy = $state(false);
+  let error = $state('');
+  let displayName = $state('');
+  let roomCode = $state('');
+  let gameKey = $state('tic-tac-toe');
+  let role = $state<Role>('player');
+  let request: AbortController | undefined;
+  let createKey: { signature: string; id: string } | undefined;
+
+  onMount(() => {
+    dialog.showModal();
+    void load();
+    return () => request?.abort();
+  });
+
+  async function load() {
+    request?.abort();
+    const task = new AbortController();
+    request = task;
+    loading = true;
+    unavailable = false;
+    error = '';
+    try {
+      [guest, games] = await Promise.all([
+        currentGuest(task.signal),
+        mode === 'create' ? listGames(task.signal) : Promise.resolve([]),
+      ]);
+    } catch (err) {
+      if (!task.signal.aborted) {
+        error = messageFor(err);
+        unavailable = true;
+      }
+    } finally {
+      if (request === task) loading = false;
+    }
+  }
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const task = new AbortController();
+    request = task;
+    busy = true;
+    error = '';
+    try {
+      if (!guest) guest = await createGuest(displayName, task.signal);
+      const signature = `${gameKey}/${role}`;
+      if (createKey?.signature !== signature) createKey = { signature, id: crypto.randomUUID() };
+      const admission =
+        mode === 'create'
+          ? await createRoom(gameKey, role, createKey.id, task.signal)
+          : await joinRoom(inviteToken ? { inviteToken } : { roomCode }, role, task.signal);
+      if (!task.signal.aborted) onJoined(admission.roomId);
+    } catch (err) {
+      if (task.signal.aborted) return;
+      if (err instanceof MultiplayerError && err.status === 401) guest = null;
+      error = messageFor(err);
+    } finally {
+      if (!task.signal.aborted) busy = false;
+    }
+  }
+</script>
+
+<dialog
+  bind:this={dialog}
+  class="room-dialog"
+  aria-labelledby="entry-title"
+  oncancel={(event) => {
+    event.preventDefault();
+    onDismiss();
+  }}
+>
+  <header class="room-panel-heading">
+    <h2 id="entry-title">{mode === 'create' ? 'Create Room' : 'Join Room'}</h2>
+    <button type="button" class="room-button" onclick={onDismiss} aria-label="Close dialog">
+      Close
+    </button>
+  </header>
+  {#if loading}
+    <p role="status">Checking your guest session…</p>
+  {:else if unavailable}
+    <p role="alert">{error}</p>
+    <button type="button" class="room-button" onclick={load}>Retry</button>
+  {:else}
+    <form class="room-form" onsubmit={submit}>
+      {#if guest}
+        <p>Joining as <strong>{guest.displayName}</strong></p>
+      {:else}
+        <label>
+          Guest nickname <input
+            bind:value={displayName}
+            maxlength={48}
+            required
+            placeholder="Your name in the lobby"
+          />
+        </label>
+      {/if}
+      {#if mode === 'create'}
+        <label>
+          Game <select bind:value={gameKey}>
+            {#each games as game (game.key)}<option value={game.key}>{game.name}</option>{/each}
+          </select>
+        </label>
+      {:else if inviteToken}
+        <p>This room invitation is ready to use.</p>
+      {:else}
+        <label>
+          Room code <input
+            bind:value={roomCode}
+            maxlength={10}
+            required
+            autocapitalize="characters"
+            spellcheck="false"
+          />
+        </label>
+      {/if}
+      <label>
+        Participation
+        <select bind:value={role}>
+          <option value="player">{mode === 'create' ? 'Play & Host' : 'Player'}</option>
+          <option value="spectator">{mode === 'create' ? 'Spectate & Host' : 'Spectator'}</option>
+        </select>
+      </label>
+      {#if error}<p class="room-error" role="alert">{error}</p>{/if}
+      <button class="room-button primary" type="submit" disabled={busy}>
+        {busy ? 'Working…' : mode === 'create' ? 'Create room' : 'Join room'}
+      </button>
+    </form>
+  {/if}
+</dialog>

@@ -1,5 +1,11 @@
 # Testing strategy
 
+## Phase 2 verification
+
+The Go tests exercise SQLite guest recovery, concurrent admission, stale and duplicate requests, authority checks, unauthorized WebSocket upgrades, bounded slow-peer delivery, host succession, session expiry, and inactive room cleanup. Set `RYEVO_TEST_POSTGRES_URL` to exercise the same guest storage contract on a disposable PostgreSQL database. Hosted CI supplies that database and runs the Go race detector.
+
+The frontend unit suite checks snapshot revision ordering, validation, request identity, and reconnect backoff. Playwright runs one worker with isolated browser contexts to exercise both invitation forms, a spectating host, roster updates, ready and role controls, transient interruption, refresh, leave, and room closure. A second case verifies that a new tab takes over an existing membership and that the old tab can reclaim it only through an explicit action. [Local commands](../README.md#verify-and-build)
+
 ## Layers
 
 - **Go unit and model tests.** Use table-driven rules tests and deterministic clocks and seeds. Cover all board win directions, draws, invalid and post-terminal moves, Trivia scoring and ties, and deadline equality. Assert private snapshots are never returned as public views. Exercise each module through the shared engine contract.

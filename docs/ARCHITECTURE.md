@@ -23,10 +23,18 @@ The preview frontend fetches platform information and handles connecting, servic
 
 ## Ownership and concurrency
 
+### Phase 2 implementation
+
+The session service stores a keyed verifier, display name, guest ID, and absolute expiry in SQLite for local work and PostgreSQL when production multiplayer is enabled. The REST adapter checks the guest cookie before room access. Browser mutations and WebSocket upgrades require an exact configured origin. The production preview can still run without multiplayer when no PostgreSQL URL is configured.
+
+A registry indexes live room IDs and invitation secrets. Each room actor exclusively updates its members, roles, host, settings, readiness, receipts, and deadlines. The owner processes at most 64 queued operations and delivers full snapshots through eight-frame peer mailboxes. The transport handles JSON, pings, close codes, and timed writes outside the actor. A peer reference identifies the current attachment and prevents an obsolete tab from acting after takeover. Disconnect reserves membership for the configured grace period, and an empty deadline closes rooms even when a cleanup tick is delayed.
+
+The Phase 2 lobby is process-local. Restart or deployment ends running rooms. Guest authentication can survive a restart if the store and verifier key are retained. The remaining lifecycle and checkpoint sections describe the future game and recovery design. [Phase 2 ADR](adr/0007-phase-2-lobby-persistence.md)
+
 Each active room has exactly one in-process owner and one serialized command stream. The stream handles admission, attachment and presence, commands, timers, and expiration. Keep a bounded input mailbox per room and bound queued work across the process. Proposed initial limits are 64 queued room commands and eight outgoing messages per connection, with byte limits in the [protocol](PROTOCOL.md#transport-limits-and-versioning). Apply backpressure at admission. Return `ROOM_BUSY` before accepting work when ingress is full, and always allow a path for lifecycle work. Coalesce liveness notifications and have the owner check due deadlines before another command, even under sustained traffic. Use server time at processing as the acceptance boundary for a deadline.
 
 1. Authenticate at ingress and enqueue with the identified member, connection generation or REST context, and intent. Recheck authority, match, phase, and deadline in the owner.
-2. Derive candidate state and outcome. Commit durable changes and the corresponding duplicate receipt in one short, time-bounded transaction. Publish after success. Storage failure leaves the last committed state in place. If the commit outcome is unknown, reload and check the receipt before serving further mutations.
+2. Derive candidate state and outcome in the owner. Phase 2 applies the lobby change and receipt in memory before publication. When checkpoint persistence lands, commit durable changes and corresponding receipts together before publication.
 3. Advance the room stream revision on visible change. Build immutable per-recipient views from the resulting room state. Publish by bounded, nonblocking enqueue to an independent socket writer. When a writer falls behind, mark its connection unusable and close it asynchronously. Reconnect gets a fresh snapshot. Reader, writer, and heartbeat timeouts are scoped to the connection.
 
 Allow one primary socket per membership in a room. A newer attach supersedes the old generation. Verify generation on commands and disconnect callbacks so an old tab cannot mutate state or release the new socket's seat. Session invalidation closes affected sockets and drops pending delivery for them. A room never waits for network writes or for another room to finish an action. Document slow storage separately because a transaction can delay its own room.
@@ -37,7 +45,7 @@ The room moves from lobby to active match to results and back to lobby. A host m
 
 The room owner checks expiration on every admission and attach. A sweeper finds due rooms and asks the owner to expire them, using the same ordered path as joins. Under the proposed 30-minute empty-room policy, last detach sets an empty deadline. A live attach before that deadline clears it. A new admission reserves a place for a proposed 60 seconds to complete attachment, capped by an existing empty deadline. Pending admission is not live presence and repeated admission does not extend its deadline. At expiry the room stops accepting work, sockets close, and durable state is deleted idempotently. A stale sweep must recheck the deadline after a renewed connection.
 
-Recover from the latest committed room and match checkpoints after a restart. Rebuild timers from server deadlines and process overdue transitions before issuing a snapshot. A restarted process uses a fresh stream ID. Presence starts disconnected, readiness resets in recovered lobbies, and previously connected seats receive one recovery reservation on first recovery, capped by any prior empty deadline. Persist that normalization once. The [database design](DATABASE_DESIGN.md#recovery-and-cleanup) defines the crash boundary. Reconnection and service restart are separate test cases.
+Future restart recovery will rebuild a room from committed checkpoints, using a new stream ID and processing deadlines before publication. The [database design](DATABASE_DESIGN.md#recovery-and-cleanup) describes that future crash boundary. Phase 2 tests cover client recovery while an owner is live.
 
 ## Deployment and scale
 

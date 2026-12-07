@@ -11,13 +11,14 @@ Versions, ordering, and pilot release gates are proposed. Phase 0 creates the de
 
 - **M1 — Go and Svelte foundation.** Complete RYE-101 with a Go HTTP service, a responsive dashboard preview, a native Windows setup, and production static serving. Verify Go and frontend startup, live platform information, themes, and local builds. Prepare Docker and CI and report checks that require an external runner.
 
-## Phase 2 · Private rooms and playable vertical slice · Target v0.1.0-alpha
+## Phase 2 · Real-time multiplayer infrastructure · Target v0.1.0-alpha
 
 - **M2 — Private room on Windows.** Complete RYE-102–RYE-106. Add the dev SQLite schema, guest identity, invites, authoritative room ownership and live roster, and a browser smoke path. Exit with two independent guest browsers in the same private room, live presence through one bounded owner, and tests for denied access and queue behavior. Depends on M1.
-- **M3 — First complete game loop.** Complete RYE-107–RYE-111. Add the shared engine and Tic-Tac-Toe, readiness, both host modes, the spectator view, reconnect and room cleanup. Exit with separate host, player, and spectator browser contexts completing a game and rematch with the same invitation. Verify expiry, duplicate actions, stale actions, and restart recovery on SQLite. Depends on M2.
+- **M2 exit verification.** Complete lobby controls, both host modes, role changes, readiness, reconnect, cleanup, and independent-browser acceptance (RYE-107, RYE-108, RYE-111). Recover a guest during transient client failure while the server is running.
 
 ## Phase 3 · Launch catalog and quality · Target v0.2.0-alpha
 
+- **M3 — First complete game loop.** Complete RYE-109 and RYE-110. Connect the shared engine and Tic-Tac-Toe to the authoritative lobby and verify a match and rematch with player and spectator views. Depends on M2.
 - **M4 — Complete the game catalog.** Implement Connect Four with the registered contract and Trivia with phase-specific projection, question provenance, scoring, deadlines, and timing accommodation review. Exit with all three games in one room and the approved seat and host behavior for transitions. Depends on M3 and a scoped launch content bank.
 - **M5 — Harden the product.** Extend both themes and accessible responsive layouts through the game flows. Verify browsers, authorization, PostgreSQL migrations, Docker smoke, and recovery. Exit with the PRD acceptance coverage and measured results against the proposed targets, with any deviations resolved or explicitly accepted. Depends on M4 for full catalog testing. Security and deployment tasks can begin after M1.
 

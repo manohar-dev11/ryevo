@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"ryevo/internal/config"
+	"ryevo/internal/guest"
 	"ryevo/internal/httpapi"
+	"ryevo/internal/lobby"
 )
 
 func main() {
@@ -65,7 +67,23 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 		assets = root.FS()
 	}
-	app := httpapi.New(httpapi.Options{Logger: logger, Version: cfg.Version, CORSOrigins: cfg.CORSOrigins, Assets: assets})
+	options := httpapi.Options{Logger: logger, Version: cfg.Version, CORSOrigins: cfg.CORSOrigins, Assets: assets}
+	if len(cfg.SessionKey) != 0 {
+		startup, cancel := context.WithTimeout(ctx, 10*time.Second)
+		sessions, err := guest.Open(startup, cfg.SQLitePath, cfg.DatabaseURL, cfg.SessionKey)
+		cancel()
+		if err != nil {
+			return errors.New("could not initialize guest storage; check the configured database and access")
+		}
+		defer sessions.Close()
+		rooms := lobby.NewRegistry(lobby.Options{Grace: cfg.Grace, Idle: cfg.RoomIdle})
+		defer rooms.Close()
+		maintenance, stop := context.WithCancel(ctx)
+		defer stop()
+		go cleanSessions(maintenance, sessions, logger)
+		options.Multiplayer = httpapi.NewMultiplayer(sessions, rooms, cfg.Origins, cfg.Environment == "production")
+	}
+	app := httpapi.New(options)
 	server := &http.Server{
 		Handler: app, ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 15 * time.Second,
@@ -97,6 +115,24 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		return err
 	}
 	return nil
+}
+
+func cleanSessions(ctx context.Context, sessions *guest.Store, logger *slog.Logger) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		cleanup, cancel := context.WithTimeout(ctx, 5*time.Second)
+		err := sessions.DeleteExpired(cleanup, time.Now())
+		cancel()
+		if err != nil && ctx.Err() == nil {
+			logger.Warn("guest session cleanup failed")
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 func checkReady(address string) error {
