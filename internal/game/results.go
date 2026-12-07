@@ -40,11 +40,12 @@ type TeamScore struct {
 }
 
 type Standing struct {
-	MemberID string `json:"memberId"`
-	Name     string `json:"name"`
-	Score    int    `json:"score"`
-	Rank     int    `json:"rank"`
-	Team     int    `json:"team,omitempty"`
+	MemberID  string `json:"memberId"`
+	Name      string `json:"name"`
+	Score     int    `json:"score"`
+	Rank      int    `json:"rank"`
+	Team      int    `json:"team,omitempty"`
+	Forfeited bool   `json:"forfeited,omitempty"`
 }
 
 type TeamStanding struct {
@@ -70,11 +71,8 @@ type Result struct {
 func (m *Match) buildResult(now time.Time, end Finish) *Result {
 	result := &Result{
 		MatchID: m.id, RoomID: m.roomID, GameID: m.game.definition.Key,
-		Participants: make([]Standing, 0, len(m.players)), Winners: []string{},
+		Participants: standings(m.players), Winners: []string{},
 		Outcome: end.Outcome, Reason: end.Reason, StartedAt: m.startedAt, EndedAt: now,
-	}
-	for _, p := range m.players {
-		result.Participants = append(result.Participants, Standing{MemberID: p.MemberID, Name: p.Name})
 	}
 	if validFinish(end) && end.Outcome == Abandoned {
 		return result
@@ -83,6 +81,38 @@ func (m *Match) buildResult(now time.Time, end Finish) *Result {
 		result.Outcome, result.Reason = Abandoned, EngineError
 	}
 	return result
+}
+
+func standings(players []Participant) []Standing {
+	result := make([]Standing, 0, len(players))
+	for _, p := range players {
+		result = append(result, Standing{MemberID: p.MemberID, Name: p.Name, Forfeited: p.Forfeited})
+	}
+	return result
+}
+
+// PlayerStandings is also used for public, intermediate individual leaderboards.
+// Forfeited seats retain earned points and are excluded from ranks.
+func PlayerStandings(players []Participant, points map[string]int) []Standing {
+	result := standings(players)
+	scorePlayers(result, points)
+	return result
+}
+
+func scorePlayers(players []Standing, points map[string]int) {
+	for i := range players {
+		p := &players[i]
+		p.Score = points[p.MemberID]
+		if p.Forfeited {
+			continue
+		}
+		p.Rank = 1
+		for _, other := range players {
+			if !other.Forfeited && points[other.MemberID] > p.Score {
+				p.Rank++
+			}
+		}
+	}
 }
 
 func validFinish(end Finish) bool {
@@ -106,6 +136,15 @@ func (r *Result) score(scores Scores) bool {
 			return false
 		}
 	}
+	if len(scores.Teams) == 0 {
+		scorePlayers(r.Participants, scores.Players)
+		for _, p := range r.Participants {
+			if p.Rank == 1 && r.Outcome != Draw {
+				r.Winners = append(r.Winners, p.MemberID)
+			}
+		}
+		return true
+	}
 	teams := make(map[int]int, len(scores.Teams))
 	assignment := make(map[string]int, len(r.Participants))
 	for _, team := range scores.Teams {
@@ -120,23 +159,22 @@ func (r *Result) score(scores Scores) bool {
 			assignment[id] = team.ID
 		}
 	}
-	if len(teams) != 0 {
-		if len(assignment) != len(r.Participants) {
+	if len(assignment) != len(r.Participants) {
+		return false
+	}
+	eligible := make(map[int]bool, len(teams))
+	for _, p := range r.Participants {
+		if assignment[p.MemberID] == 0 {
 			return false
 		}
-		for _, p := range r.Participants {
-			if assignment[p.MemberID] == 0 {
-				return false
-			}
+		if !p.Forfeited {
+			eligible[assignment[p.MemberID]] = true
 		}
 	}
-	points := make([]int, 0, len(r.Participants))
+	points := make([]int, 0, len(teams))
 	for _, team := range scores.Teams {
-		points = append(points, team.Points)
-	}
-	for _, p := range r.Participants {
-		if len(teams) == 0 {
-			points = append(points, scores.Players[p.MemberID])
+		if eligible[team.ID] {
+			points = append(points, team.Points)
 		}
 	}
 	slices.SortFunc(points, func(a, b int) int {
@@ -150,7 +188,10 @@ func (r *Result) score(scores Scores) bool {
 		}
 	})
 	for _, team := range scores.Teams {
-		rank := slices.Index(points, team.Points) + 1
+		rank := 0
+		if eligible[team.ID] {
+			rank = slices.Index(points, team.Points) + 1
+		}
 		r.Teams = append(r.Teams, TeamStanding{ID: team.ID, Score: team.Points, Rank: rank})
 		if rank == 1 && r.Outcome != Draw {
 			r.WinningTeams = append(r.WinningTeams, team.ID)
@@ -159,11 +200,10 @@ func (r *Result) score(scores Scores) bool {
 	for i := range r.Participants {
 		p := &r.Participants[i]
 		p.Score, p.Team = scores.Players[p.MemberID], assignment[p.MemberID]
-		rankScore := p.Score
-		if p.Team != 0 {
-			rankScore = teams[p.Team]
+		if p.Forfeited {
+			continue
 		}
-		p.Rank = slices.Index(points, rankScore) + 1
+		p.Rank = slices.Index(points, teams[p.Team]) + 1
 		if p.Rank == 1 && r.Outcome != Draw {
 			r.Winners = append(r.Winners, p.MemberID)
 		}
