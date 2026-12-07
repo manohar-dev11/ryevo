@@ -1,0 +1,129 @@
+package lobby
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"ryevo/internal/game"
+)
+
+type gameAction struct {
+	MatchID        string          `json:"matchId"`
+	WindowID       uint64          `json:"windowId"`
+	ActionSequence uint64          `json:"actionSequence"`
+	Action         json.RawMessage `json:"action"`
+}
+
+func (s *state) phase() string {
+	if s.match == nil {
+		return "lobby"
+	}
+	return string(s.match.Phase())
+}
+
+func (s *state) authorizeGameAction(m *member, cmd Command) (gameAction, error) {
+	input, err := payload[gameAction](cmd)
+	if err != nil || input.MatchID == "" || input.WindowID == 0 || input.ActionSequence == 0 ||
+		len(input.Action) == 0 || len(input.Action) > game.MaxActionBytes {
+		return gameAction{}, ErrInvalid
+	}
+	if s.match == nil || s.match.ID() != input.MatchID {
+		return gameAction{}, ErrMatch
+	}
+	if m.role != Player || !s.match.HasSeat(m.id) {
+		return gameAction{}, ErrForbidden
+	}
+	return input, nil
+}
+
+func (s *state) act(m *member, input gameAction, now time.Time) error {
+	err := s.match.Act(now, m.id, input.WindowID, input.ActionSequence, input.Action)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, game.ErrPhase):
+		return ErrPhase
+	case errors.Is(err, game.ErrStale):
+		return ErrStaleAction
+	case errors.Is(err, game.ErrInput):
+		return ErrInvalid
+	case errors.Is(err, game.ErrSeat):
+		return ErrForbidden
+	default:
+		return ErrAction
+	}
+}
+
+func (s *state) manageMatch(cmd Command, now time.Time) error {
+	if cmd.Type == "room.start_match" {
+		if _, err := payload[struct{}](cmd); err != nil {
+			return err
+		}
+		if s.match != nil {
+			return ErrPhase
+		}
+		return s.start(now, false)
+	}
+	input, err := payload[struct {
+		MatchID string `json:"matchId"`
+	}](cmd)
+	if err != nil || input.MatchID == "" {
+		return ErrInvalid
+	}
+	if s.match == nil || s.match.ID() != input.MatchID {
+		return ErrMatch
+	}
+	phase := s.match.Phase()
+	switch cmd.Type {
+	case "room.end_match":
+		if phase == game.Results {
+			return ErrPhase
+		}
+		s.match.Cancel(now)
+	case "room.return_to_lobby":
+		if phase != game.Results {
+			return ErrPhase
+		}
+		s.match = nil
+		s.resetReady()
+	case "room.rematch":
+		if phase != game.Results {
+			return ErrPhase
+		}
+		return s.start(now, true)
+	}
+	return nil
+}
+
+func (s *state) start(now time.Time, rematch bool) error {
+	module := s.options.Games.Lookup(s.settings.GameKey)
+	if module == nil {
+		return ErrNoGame
+	}
+	d := module.Definition()
+	players := make([]game.Participant, 0, s.settings.PlayerLimit)
+	for _, m := range s.orderedMembers() {
+		if m.role != Player {
+			continue
+		}
+		if m.peer == nil || m.peer.stopped() || !m.ready {
+			return ErrRoster
+		}
+		players = append(players, game.Participant{MemberID: m.id, Name: m.guest.DisplayName, Connected: true})
+	}
+	if len(players) < d.MinPlayers || len(players) > min(s.settings.PlayerLimit, d.MaxPlayers) {
+		return ErrRoster
+	}
+	match, err := game.NewMatch(module, game.MatchSetup{
+		ID: rand.Text(), RoomID: s.owner.id, Now: now, Countdown: s.options.Countdown,
+		Settings: s.settings.GameOptions, Players: players, Rematch: rematch,
+	})
+	if err != nil {
+		return ErrInvalid
+	}
+	s.match = match
+	s.resetReady()
+	return nil
+}

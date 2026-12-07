@@ -7,6 +7,7 @@ import (
 	"io"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -38,6 +39,12 @@ var (
 	ErrConflict    = &Fault{Code: "REQUEST_ID_CONFLICT", Message: "This request ID has already been used."}
 	ErrSession     = &Fault{Code: "SESSION_EXPIRED", Message: "Your guest session has expired."}
 	ErrLimit       = &Fault{Code: "ROOM_LIMIT", Message: "The server has reached its room capacity.", Retryable: true}
+	ErrPhase       = &Fault{Code: "INVALID_PHASE", Message: "This action is unavailable in the current phase."}
+	ErrNoGame      = &Fault{Code: "GAME_UNAVAILABLE", Message: "Select a playable game before starting."}
+	ErrRoster      = &Fault{Code: "ROSTER_NOT_READY", Message: "A match needs enough connected players, and every player must be ready."}
+	ErrMatch       = &Fault{Code: "MATCH_MISMATCH", Message: "This command belongs to a different match."}
+	ErrStaleAction = &Fault{Code: "STALE_ACTION", Message: "Play has moved on. Review the latest match state.", Retryable: true}
+	ErrAction      = &Fault{Code: "ACTION_REJECTED", Message: "The game rules reject this action."}
 )
 
 type Command struct {
@@ -115,6 +122,7 @@ type Peer struct {
 	done        chan struct{}
 	once        sync.Once
 	termination Termination
+	owner       atomic.Pointer[room]
 }
 
 func NewPeer() *Peer                   { return &Peer{messages: make(chan Frame, 8), done: make(chan struct{})} }
@@ -125,6 +133,9 @@ func (p *Peer) Stop(code int, reason string) {
 	p.once.Do(func() {
 		p.termination = Termination{Code: code, Reason: reason}
 		close(p.done)
+		if owner := p.owner.Load(); owner != nil {
+			owner.notify()
+		}
 	})
 }
 

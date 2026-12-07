@@ -1,6 +1,7 @@
 package lobby
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"sort"
 	"time"
 
+	"ryevo/internal/game"
 	"ryevo/internal/guest"
 )
 
@@ -20,12 +22,14 @@ type MemberView struct {
 }
 
 type Snapshot struct {
-	ID       string       `json:"id"`
-	Phase    string       `json:"phase"`
-	HostID   string       `json:"hostId"`
-	ViewerID string       `json:"viewerId"`
-	Settings Settings     `json:"settings"`
-	Members  []MemberView `json:"members"`
+	ID          string       `json:"id"`
+	Phase       string       `json:"phase"`
+	HostID      string       `json:"hostId"`
+	ViewerID    string       `json:"viewerId"`
+	Settings    Settings     `json:"settings"`
+	Members     []MemberView `json:"members"`
+	Match       *game.View   `json:"match,omitempty"`
+	CanSpectate bool         `json:"canSpectate,omitempty"`
 }
 
 const receiptCapacity = 128
@@ -56,6 +60,7 @@ type state struct {
 	owner               *room
 	options             Options
 	settings            Settings
+	match               *game.Match
 	members             map[string]*member
 	removed             map[string]bool
 	host, stream        string
@@ -79,7 +84,7 @@ func (s *state) invite() Invite {
 }
 
 func (s *state) admission(m *member, includeInvite bool) Admission {
-	value := Admission{RoomID: s.owner.id, MemberID: m.id, Role: m.role, Phase: "lobby"}
+	value := Admission{RoomID: s.owner.id, MemberID: m.id, Role: m.role, Phase: s.phase()}
 	if includeInvite && s.host == m.id {
 		invite := s.invite()
 		value.Invite = &invite
@@ -116,10 +121,17 @@ func (owner *room) Attach(ctx context.Context, who guest.Session, peer *Peer) er
 		if m == nil {
 			return struct{}{}, ErrUnavailable
 		}
-		if m.peer != nil {
+		peer.owner.Store(owner)
+		if peer.stopped() {
+			return struct{}{}, ErrUnavailable
+		}
+		if m.peer != nil && m.peer != peer {
 			m.peer.Stop(CloseReplaced, "Connection replaced by another tab")
 		}
 		m.peer, m.attached, m.until = peer, true, time.Time{}
+		if s.match != nil {
+			s.match.PlayerEvent(now, m.id, game.Connected)
+		}
 		s.publish(now)
 		return struct{}{}, nil
 	})
@@ -133,8 +145,18 @@ func (owner *room) Apply(ctx context.Context, who guest.Session, peer *Peer, cmd
 			return struct{}{}, ErrUnavailable
 		}
 		if cmd.Type == "sync.request" {
-			peer.Offer(s.snapshot(m, now))
+			frame := s.snapshot(m, now, s.memberViews())
+			frame.RequestID = cmd.RequestID
+			peer.Offer(frame)
 			return struct{}{}, nil
+		}
+		var action gameAction
+		if cmd.Type == "game.act" {
+			var err error
+			action, err = s.authorizeGameAction(m, cmd)
+			if err != nil {
+				return struct{}{}, err
+			}
 		}
 		body, err := json.Marshal(cmd)
 		if err != nil {
@@ -148,10 +170,18 @@ func (owner *room) Apply(ctx context.Context, who guest.Session, peer *Peer, cmd
 			s.accept(peer, cmd.RequestID, true)
 			return struct{}{}, nil
 		}
-		if cmd.Stream != s.stream || cmd.Revision != s.revision {
+		// Match actions use their current window and seat sequence. Another
+		// player's simultaneous action can advance the room revision.
+		if cmd.Stream != s.stream || cmd.Revision == 0 || cmd.Revision > s.revision ||
+			(cmd.Type != "game.act" && cmd.Revision != s.revision) {
 			return struct{}{}, ErrStale
 		}
-		if err := s.apply(m, cmd); err != nil {
+		if cmd.Type == "game.act" {
+			err = s.act(m, action, now)
+		} else {
+			err = s.apply(m, cmd, now)
+		}
+		if err != nil {
 			return struct{}{}, err
 		}
 		m.remember(cmd.RequestID, digest)
@@ -168,7 +198,7 @@ func (s *state) accept(peer *Peer, id string, duplicate bool) {
 	peer.Offer(Frame{Version: 1, Type: "command.accepted", RequestID: id, Stream: s.stream, Revision: s.revision, Duplicate: duplicate})
 }
 
-func (s *state) apply(m *member, cmd Command) error {
+func (s *state) apply(m *member, cmd Command, now time.Time) error {
 	switch cmd.Type {
 	case "room.set_ready":
 		input, err := payload[struct {
@@ -180,6 +210,9 @@ func (s *state) apply(m *member, cmd Command) error {
 		if m.role != Player {
 			return ErrForbidden
 		}
+		if s.match != nil && s.match.Phase() != game.Results {
+			return ErrPhase
+		}
 		m.ready = *input.Ready
 	case "room.set_role":
 		input, err := payload[struct {
@@ -188,7 +221,7 @@ func (s *state) apply(m *member, cmd Command) error {
 		if err != nil {
 			return err
 		}
-		return s.setRole(m, input.Role)
+		return s.setRole(m, input.Role, now)
 	case "room.set_host_mode":
 		if s.host != m.id {
 			return ErrForbidden
@@ -201,9 +234,9 @@ func (s *state) apply(m *member, cmd Command) error {
 		}
 		switch input.HostMode {
 		case "play":
-			return s.setRole(m, Player)
+			return s.setRole(m, Player, now)
 		case "spectate":
-			return s.setRole(m, Spectator)
+			return s.setRole(m, Spectator, now)
 		default:
 			return ErrInvalid
 		}
@@ -211,21 +244,29 @@ func (s *state) apply(m *member, cmd Command) error {
 		if _, err := payload[struct{}](cmd); err != nil {
 			return err
 		}
-		s.remove(m, "You left the room", CloseRoom)
+		s.remove(m, "You left the room", CloseRoom, now)
 	case "room.select_game", "room.set_settings", "room.transfer_host", "room.remove", "room.close":
 		if s.host != m.id {
 			return ErrForbidden
 		}
-		return s.hostAction(m, cmd)
+		return s.hostAction(m, cmd, now)
+	case "room.start_match", "room.end_match", "room.return_to_lobby", "room.rematch":
+		if s.host != m.id {
+			return ErrForbidden
+		}
+		return s.manageMatch(cmd, now)
 	default:
-		return &Fault{Code: "UNKNOWN_COMMAND", Message: "This command is unavailable in the lobby."}
+		return &Fault{Code: "UNKNOWN_COMMAND", Message: "This room command is unavailable."}
 	}
 	return nil
 }
 
-func (s *state) hostAction(host *member, cmd Command) error {
+func (s *state) hostAction(host *member, cmd Command, now time.Time) error {
 	switch cmd.Type {
 	case "room.select_game":
+		if s.match != nil {
+			return ErrPhase
+		}
 		input, err := payload[struct {
 			GameKey string `json:"gameKey"`
 		}](cmd)
@@ -234,9 +275,17 @@ func (s *state) hostAction(host *member, cmd Command) error {
 		}
 		settings := s.settings
 		settings.GameKey = input.GameKey
-		settings.PlayerLimit = min(settings.PlayerLimit, maxPlayers(input.GameKey))
+		definition := s.options.definition(input.GameKey)
+		settings.PlayerLimit = min(max(settings.PlayerLimit, definition.MinPlayers), definition.MaxPlayers)
+		settings.SpectatorLimit = min(settings.SpectatorLimit, roomCapacity-settings.PlayerLimit)
+		if settings.GameKey != s.settings.GameKey {
+			settings.GameOptions = nil
+		}
 		return s.setSettings(settings)
 	case "room.set_settings":
+		if s.match != nil {
+			return ErrPhase
+		}
 		settings, err := payload[Settings](cmd)
 		if err != nil {
 			return err
@@ -254,6 +303,9 @@ func (s *state) hostAction(host *member, cmd Command) error {
 			return ErrInvalid
 		}
 		if cmd.Type == "room.transfer_host" {
+			if s.match != nil {
+				return ErrPhase
+			}
 			if target.peer == nil || target.peer.stopped() {
 				return ErrInvalid
 			}
@@ -263,7 +315,7 @@ func (s *state) hostAction(host *member, cmd Command) error {
 				return &Fault{Code: "REMOVAL_LIMIT", Message: "The room removal limit has been reached."}
 			}
 			s.removed[target.guest.ID] = true
-			s.remove(target, "The host removed you from this room", CloseRoom)
+			s.remove(target, "The host removed you from this room", CloseRoom, now)
 		}
 	case "room.close":
 		if _, err := payload[struct{}](cmd); err != nil {
@@ -300,29 +352,58 @@ func (s *state) full(role string) bool {
 	return s.count(role) >= s.settings.SpectatorLimit
 }
 
-func (s *state) setRole(m *member, role string) error {
+func (s *state) setRole(m *member, role string, now time.Time) error {
 	if !validRole(role) {
 		return ErrInvalid
 	}
 	if m.role == role {
 		return nil
 	}
+	if s.match != nil && (m.id == s.host || role != Spectator || !s.match.AllowsActiveSpectating()) {
+		return ErrPhase
+	}
 	if s.full(role) {
 		return ErrFull
 	}
 	m.role = role
+	if s.match != nil {
+		s.match.PlayerEvent(now, m.id, game.Departed)
+	}
 	s.resetReady()
 	return nil
 }
 
 func (s *state) setSettings(settings Settings) error {
-	if !settings.valid() {
-		return ErrInvalid
+	switching := settings.GameKey != s.settings.GameKey
+	if !switching && len(settings.GameOptions) == 0 {
+		settings.GameOptions = s.settings.GameOptions
 	}
-	if s.count(Player) > settings.PlayerLimit || s.count(Spectator) > settings.SpectatorLimit {
+	settings, err := s.options.configure(settings)
+	if err != nil {
+		return err
+	}
+	overflow := max(0, s.count(Player)-settings.PlayerLimit)
+	if (!switching && overflow != 0) || s.count(Spectator)+overflow > settings.SpectatorLimit {
 		return &Fault{Code: "CAPACITY_CONFLICT", Message: "Move members before reducing the seat limits."}
 	}
-	if s.settings != settings {
+	if overflow != 0 {
+		left := settings.PlayerLimit
+		if host := s.byID(s.host); host != nil && host.role == Player {
+			left--
+		}
+		for _, m := range s.orderedMembers() {
+			if m.role != Player || m.id == s.host {
+				continue
+			}
+			if left > 0 {
+				left--
+			} else {
+				m.role = Spectator
+			}
+		}
+	}
+	if switching || s.settings.PlayerLimit != settings.PlayerLimit || s.settings.SpectatorLimit != settings.SpectatorLimit ||
+		!bytes.Equal(s.settings.GameOptions, settings.GameOptions) {
 		s.settings = settings
 		s.resetReady()
 	}
@@ -335,37 +416,72 @@ func (s *state) resetReady() {
 	}
 }
 
-func (s *state) remove(m *member, reason string, code int) {
+func (s *state) remove(m *member, reason string, code int, now time.Time) {
 	delete(s.members, m.guest.ID)
 	if m.peer != nil {
 		m.peer.Stop(code, reason)
 	}
 	if m.role == Player {
 		s.resetReady()
+		if s.match != nil {
+			s.match.PlayerEvent(now, m.id, game.Departed)
+		}
 	}
 }
 
-func (s *state) expire(now time.Time) {
-	if !s.emptyUntil.IsZero() && !now.Before(s.emptyUntil) {
-		s.close(CloseRoom, "This inactive room expired")
-		return
+// A nil member represents a room or match deadline. Room expiry wins ties,
+// followed by the match deadline and then memberships in join order.
+func (s *state) nextExpiry() (time.Time, *member) {
+	when := s.emptyUntil
+	if s.match != nil {
+		target := s.match.Deadline()
+		if !target.IsZero() && (when.IsZero() || target.Before(when)) {
+			when = target
+		}
 	}
-	changed := false
+	var due *member
 	for _, m := range s.members {
-		if !now.Before(m.guest.ExpiresAt) {
-			s.remove(m, "Guest session expired", CloseSession)
-			changed = true
-			continue
+		target := m.guest.ExpiresAt
+		if m.peer == nil && m.until.Before(target) {
+			target = m.until
 		}
-		if m.peer != nil && m.peer.stopped() {
-			m.peer, m.until = nil, now.Add(s.options.Grace)
-			changed = true
-		} else if m.peer == nil && !now.Before(m.until) {
-			s.remove(m, "Room reservation expired", CloseRoom)
-			changed = true
+		if when.IsZero() || target.Before(when) || (target.Equal(when) && due != nil && m.order < due.order) {
+			when, due = target, m
 		}
 	}
-	if changed {
+	return when, due
+}
+
+func (s *state) expire(now time.Time) {
+	changed := false
+	for when, due := s.nextExpiry(); !when.IsZero() && !now.Before(when); when, due = s.nextExpiry() {
+		switch {
+		case due != nil && when.Equal(due.guest.ExpiresAt):
+			s.remove(due, "Guest session expired", CloseSession, now)
+		case due != nil:
+			s.remove(due, "Room reservation expired", CloseRoom, now)
+		case when.Equal(s.emptyUntil):
+			s.close(CloseRoom, "This inactive room expired")
+			return
+		default:
+			s.match.Tick(now)
+		}
+		changed = true
+	}
+	var disconnected []*member
+	for _, m := range s.members {
+		if m.peer != nil && m.peer.stopped() {
+			disconnected = append(disconnected, m)
+		}
+	}
+	sort.Slice(disconnected, func(i, j int) bool { return disconnected[i].order < disconnected[j].order })
+	for _, m := range disconnected {
+		m.peer, m.until = nil, now.Add(s.options.Grace)
+		if s.match != nil {
+			s.match.PlayerEvent(now, m.id, game.Disconnected)
+		}
+	}
+	if changed || len(disconnected) != 0 {
 		s.publish(now)
 	}
 }
@@ -389,19 +505,25 @@ func (s *state) publish(now time.Time) {
 		s.emptyUntil = now.Add(s.options.Idle)
 	}
 	s.revision++
+	views := s.memberViews()
 	for _, m := range s.members {
-		if m.peer != nil {
-			m.peer.Offer(s.snapshot(m, now))
+		if m.peer != nil && !m.peer.stopped() {
+			m.peer.Offer(s.snapshot(m, now, views))
 		}
 	}
 }
 
-func (s *state) snapshot(viewer *member, now time.Time) Frame {
+func (s *state) orderedMembers() []*member {
 	ordered := make([]*member, 0, len(s.members))
 	for _, m := range s.members {
 		ordered = append(ordered, m)
 	}
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i].order < ordered[j].order })
+	return ordered
+}
+
+func (s *state) memberViews() []MemberView {
+	ordered := s.orderedMembers()
 	views := make([]MemberView, 0, len(ordered))
 	for _, m := range ordered {
 		presence := "joining"
@@ -412,7 +534,18 @@ func (s *state) snapshot(viewer *member, now time.Time) Frame {
 		}
 		views = append(views, MemberView{ID: m.id, Name: m.guest.DisplayName, Role: m.role, Ready: m.ready, Presence: presence})
 	}
+	return views
+}
+
+func (s *state) snapshot(viewer *member, now time.Time, members []MemberView) Frame {
+	room := &Snapshot{ID: s.owner.id, Phase: s.phase(), HostID: s.host, ViewerID: viewer.id, Settings: s.settings, Members: members}
+	if s.match != nil {
+		match := s.match.View(now, viewer.id)
+		room.Match = &match
+		room.CanSpectate = viewer.role == Player && viewer.id != s.host &&
+			s.match.AllowsActiveSpectating() && !s.full(Spectator)
+	}
 	timestamp := now.UTC()
 	return Frame{Version: 1, Type: "room.snapshot", Stream: s.stream, Revision: s.revision, Time: &timestamp,
-		Room: &Snapshot{ID: s.owner.id, Phase: "lobby", HostID: s.host, ViewerID: viewer.id, Settings: s.settings, Members: views}}
+		Room: room}
 }

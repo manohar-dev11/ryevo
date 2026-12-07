@@ -38,7 +38,7 @@ func (m *Multiplayer) register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/guest/session", m.requireGuest(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, session(r))
 	}))
-	mux.HandleFunc("GET /api/v1/games", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, lobby.Catalog()) })
+	mux.HandleFunc("GET /api/v1/games", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, m.rooms.Catalog()) })
 	mux.HandleFunc("POST /api/v1/rooms", m.sameOrigin(m.requireGuest(m.createRoom)))
 	mux.HandleFunc("POST /api/v1/rooms/join", m.sameOrigin(m.requireGuest(m.joinRoom)))
 	mux.HandleFunc("GET /api/v1/rooms/{roomId}/membership", m.requireGuest(m.membership))

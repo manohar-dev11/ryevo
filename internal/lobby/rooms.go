@@ -3,10 +3,12 @@ package lobby
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"strings"
 	"sync"
 	"time"
 
+	"ryevo/internal/game"
 	"ryevo/internal/guest"
 )
 
@@ -17,33 +19,67 @@ const (
 )
 
 type Game struct {
-	Key        string `json:"key"`
-	Name       string `json:"name"`
-	MaxPlayers int    `json:"maxPlayers"`
+	game.Definition
+	Playable bool `json:"playable"`
 }
 
-func Catalog() []Game {
-	return []Game{{"tic-tac-toe", "Tic-Tac-Toe", 2}, {"connect-four", "Connect Four", 2}, {"trivia", "Multiplayer Trivia", 8}}
+var previewGames = []game.Definition{
+	{Key: "tic-tac-toe", Name: "Tic-Tac-Toe", MinPlayers: 2, MaxPlayers: 2},
+	{Key: "connect-four", Name: "Connect Four", MinPlayers: 2, MaxPlayers: 2},
+	{Key: "trivia", Name: "Multiplayer Trivia", MinPlayers: 2, MaxPlayers: 8},
 }
 
-func maxPlayers(key string) int {
-	for _, game := range Catalog() {
-		if game.Key == key {
-			return game.MaxPlayers
+func (r *Registry) Catalog() []Game {
+	catalog := make([]Game, 0, len(previewGames))
+	for _, preview := range previewGames {
+		if r.options.Games.Lookup(preview.Key) == nil {
+			catalog = append(catalog, Game{Definition: preview})
 		}
 	}
-	return 0
+	for _, definition := range r.options.Games.Definitions() {
+		catalog = append(catalog, Game{Definition: definition, Playable: true})
+	}
+	return catalog
+}
+
+func (o Options) definition(key string) game.Definition {
+	if module := o.Games.Lookup(key); module != nil {
+		return module.Definition()
+	}
+	if key == "" {
+		return game.Definition{MinPlayers: 1, MaxPlayers: game.MaxPlayers}
+	}
+	for _, preview := range previewGames {
+		if preview.Key == key {
+			return preview
+		}
+	}
+	return game.Definition{}
 }
 
 type Settings struct {
-	GameKey        string `json:"gameKey"`
-	PlayerLimit    int    `json:"playerLimit"`
-	SpectatorLimit int    `json:"spectatorLimit"`
+	GameKey        string          `json:"gameKey"`
+	PlayerLimit    int             `json:"playerLimit"`
+	SpectatorLimit int             `json:"spectatorLimit"`
+	GameOptions    json.RawMessage `json:"gameOptions,omitempty"`
 }
 
-func (s Settings) valid() bool {
-	return s.PlayerLimit >= 2 && s.PlayerLimit <= maxPlayers(s.GameKey) &&
-		s.SpectatorLimit >= 1 && s.SpectatorLimit <= roomCapacity-s.PlayerLimit
+func (o Options) configure(s Settings) (Settings, error) {
+	d := o.definition(s.GameKey)
+	if s.PlayerLimit < d.MinPlayers || s.PlayerLimit > d.MaxPlayers || d.MaxPlayers == 0 ||
+		s.SpectatorLimit < 1 || s.SpectatorLimit > roomCapacity-s.PlayerLimit {
+		return Settings{}, ErrInvalid
+	}
+	if module := o.Games.Lookup(s.GameKey); module != nil {
+		options, err := module.Settings(s.GameOptions)
+		if err != nil {
+			return Settings{}, ErrInvalid
+		}
+		s.GameOptions = options
+	} else if len(s.GameOptions) != 0 {
+		return Settings{}, ErrInvalid
+	}
+	return s, nil
 }
 
 type Invite struct {
@@ -61,8 +97,10 @@ type Admission struct {
 
 type Options struct {
 	Grace, Idle time.Duration
+	Countdown   time.Duration
 	MaxRooms    int
 	Now         func() time.Time
+	Games       *game.Registry
 }
 
 type Registry struct {
@@ -81,6 +119,9 @@ func NewRegistry(options Options) *Registry {
 	}
 	if options.MaxRooms == 0 {
 		options.MaxRooms = 128
+	}
+	if options.Countdown <= 0 {
+		options.Countdown = 3 * time.Second
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Registry{options: options, ctx: ctx, cancel: cancel,
@@ -108,8 +149,10 @@ func (r *Registry) Create(ctx context.Context, who guest.Session, key string, op
 	default:
 		return Admission{}, false, ErrInvalid
 	}
-	settings := Settings{GameKey: options.GameKey, PlayerLimit: maxPlayers(options.GameKey), SpectatorLimit: 8}
-	if !ValidRequestID(key) || !settings.valid() {
+	settings, err := r.options.configure(Settings{
+		GameKey: options.GameKey, PlayerLimit: r.options.definition(options.GameKey).MaxPlayers, SpectatorLimit: 8,
+	})
+	if !ValidRequestID(key) || err != nil {
 		return Admission{}, false, ErrInvalid
 	}
 	now := r.options.Now()
@@ -141,7 +184,7 @@ func (r *Registry) Create(ctx context.Context, who guest.Session, key string, op
 		code = roomCode()
 	}
 	owner := &room{id: rand.Text(), code: code, token: rand.Text(), receipt: receipt, created: options,
-		mailbox: make(chan work, 64), done: make(chan struct{})}
+		mailbox: make(chan work, 64), wake: make(chan struct{}, 1), done: make(chan struct{})}
 	s := &state{owner: owner, options: r.options, settings: settings, members: make(map[string]*member),
 		removed: make(map[string]bool), stream: rand.Text(), revision: 1, emptyUntil: now.Add(r.options.Idle)}
 	m := s.admit(who, role, now)
@@ -191,10 +234,14 @@ func (r *Registry) Join(ctx context.Context, who guest.Session, options JoinOpti
 		if m := s.members[who.ID]; m != nil {
 			return s.admission(m, false), nil
 		}
-		if s.full(options.Role) {
+		role := options.Role
+		if s.match != nil {
+			role = Spectator
+		}
+		if s.full(role) {
 			return Admission{}, ErrFull
 		}
-		m := s.admit(who, options.Role, now)
+		m := s.admit(who, role, now)
 		if m.role == Player {
 			s.resetReady()
 		}
@@ -215,7 +262,15 @@ type room struct {
 	id, code, token, receipt string
 	created                  CreateOptions
 	mailbox                  chan work
+	wake                     chan struct{}
 	done                     chan struct{}
+}
+
+func (r *room) notify() {
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
 }
 
 type work struct {
@@ -265,6 +320,9 @@ func call[T any](ctx context.Context, owner *room, fn func(*state, time.Time) (T
 func (r *Registry) run(owner *room, s *state) {
 	defer r.wg.Done()
 	defer func() {
+		if s.match != nil {
+			s.match.Close()
+		}
 		close(owner.done)
 		for _, m := range s.members {
 			if m.peer != nil {
@@ -278,13 +336,21 @@ func (r *Registry) run(owner *room, s *state) {
 		delete(r.creations, owner.receipt)
 		r.mu.Unlock()
 	}()
-	ticker := time.NewTicker(200 * time.Millisecond)
-	defer ticker.Stop()
+	timer := time.NewTimer(time.Hour)
+	defer timer.Stop()
 	for s.closeCode == 0 {
+		timer.Stop()
+		var alarm <-chan time.Time
+		if when, _ := s.nextExpiry(); !when.IsZero() {
+			timer.Reset(when.Sub(r.options.Now()))
+			alarm = timer.C
+		}
 		select {
 		case <-r.ctx.Done():
 			s.close(CloseRetry, "Server is restarting")
-		case <-ticker.C:
+		case <-alarm:
+			s.expire(r.options.Now())
+		case <-owner.wake:
 			s.expire(r.options.Now())
 		case request := <-owner.mailbox:
 			now := r.options.Now()

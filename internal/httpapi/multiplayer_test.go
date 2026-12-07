@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"ryevo/internal/game"
 	"ryevo/internal/guest"
 	"ryevo/internal/lobby"
 )
@@ -23,21 +24,21 @@ type roomFixture struct {
 	http *httptest.Server
 }
 
-func roomApp(t *testing.T, secure bool) *App {
+func roomApp(t *testing.T, secure bool, games *game.Registry) *App {
 	t.Helper()
 	store, err := guest.Open(context.Background(), ":memory:", "", make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store.Close() })
-	roster := lobby.NewRegistry(lobby.Options{Grace: time.Minute, Idle: time.Hour})
+	roster := lobby.NewRegistry(lobby.Options{Grace: time.Minute, Idle: time.Hour, Countdown: 10 * time.Millisecond, Games: games})
 	t.Cleanup(roster.Close)
 	return New(Options{Logger: quietLogger(), Multiplayer: NewMultiplayer(store, roster, []string{browserOrigin}, secure)})
 }
 
-func newRoomFixture(t *testing.T) roomFixture {
+func newRoomFixture(t *testing.T, games *game.Registry) roomFixture {
 	t.Helper()
-	server := httptest.NewServer(roomApp(t, false))
+	server := httptest.NewServer(roomApp(t, false, games))
 	t.Cleanup(server.Close)
 	return roomFixture{t, server}
 }
@@ -137,7 +138,7 @@ func writeFrame(t *testing.T, conn *websocket.Conn, frame any) {
 }
 
 func TestGuestOriginAndProductionCookie(t *testing.T) {
-	app := roomApp(t, true)
+	app := roomApp(t, true, nil)
 	for _, origin := range []string{"", "http://evil.test", browserOrigin} {
 		req := httptest.NewRequest("POST", "/api/v1/guest/sessions", strings.NewReader(`{"displayName":"Host"}`))
 		req.Header.Set("Origin", origin)
@@ -166,7 +167,7 @@ func TestGuestOriginAndProductionCookie(t *testing.T) {
 }
 
 func TestSocketAuthorizationRevisionAndDuplication(t *testing.T) {
-	f := newRoomFixture(t)
+	f := newRoomFixture(t, nil)
 	host := f.guest("Host")
 	player := f.guest("Player")
 	data, _ := f.request("POST", "/api/v1/rooms", lobby.CreateOptions{GameKey: "tic-tac-toe", HostMode: "spectate"}, host, 201)
@@ -225,7 +226,7 @@ func TestSocketAuthorizationRevisionAndDuplication(t *testing.T) {
 }
 
 func TestRoomCodeAttemptsAreRateLimited(t *testing.T) {
-	f := newRoomFixture(t)
+	f := newRoomFixture(t, nil)
 	cookie := f.guest("Trying codes")
 	for range 12 {
 		f.request("POST", "/api/v1/rooms/join", lobby.JoinOptions{RoomCode: "INVALIDZZZ", Role: lobby.Player}, cookie, 404)
