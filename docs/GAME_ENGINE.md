@@ -39,4 +39,8 @@ An explicit host leave or expired reservation transfers authority to the earlies
 
 ## View verification
 
+The room may reuse one immutable public view per revision for viewers without a frozen eligible seat. Always build private seat views individually, including on reconnect. The frontend consumes only the authoritative phase, action window, outcome, and deadline for its animation, sound, and timer cues. [Projection ADR](adr/0011-phase-5-public-projection-reuse.md)
+
+Future computer strategies will receive a bounded copy of seat-scoped input. Their output must pass the normal action validation in the room owner after match, window, and seat generation checks. [Computer-player proposal](BOT_ENGINE.md)
+
 The production catalog uses the three statically registered rules. The original relay and duel fixtures remain available to Go tests and the loopback Playwright harness. Test full wire payloads and ensure the largest legal module view fits the 48 KiB projection limit and 64 KiB room snapshot limit. [Testing strategy](TESTING_STRATEGY.md)

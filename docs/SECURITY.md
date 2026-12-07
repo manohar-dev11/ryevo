@@ -30,6 +30,8 @@ The owner processes game deadlines before commands and checks the action window 
 
 The engine builds role-specific JSON before queueing each snapshot, including the first frame on reconnect. Finished matches publish allowlisted standings and drop module state. Game timer messages, public settings, and score results carry only their explicit protocol fields. The internal fixtures use synthetic identities and an in-memory store on loopback. Production builds link the regular registry and omit the browser fixture imports.
 
+A live broadcast can reuse the immutable public match projection for viewers without eligible seats. The owner keeps private player data out of that projection and constructs separate recipient frames. Automated browser and load checks use local or CI fixtures. Runbook rehearsals keep production credentials, invitation tokens, and guest records out of test data, screenshots, and logs.
+
 The host's lobby roster command verifies each listed member and both role caps before changing any seats. A spectating host remains outside the player list. Trivia keeps its bank in the Go module and sends only one released question. Prior to reveal the server sends aggregate lock counts and public standings from completed rounds, with the recipient's own choice available to that seat. At reveal it sends the correct choice and round points. The server derives the bonus from its own processing time and accepts only an answer index in a Trivia action.
 
 ## Rate limiting and abuse

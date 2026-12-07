@@ -53,6 +53,8 @@ Example lobby intent.
 
 The owner checks current attachment and membership before inspecting the last 128 accepted receipts for that member. An unchanged retry produces a duplicate acknowledgement. Reuse of a recent request ID with different content produces `REQUEST_ID_CONFLICT`. Room revisions fence older room commands and per-seat sequences fence older gameplay after receipt eviction. The dashboard obtains a fresh snapshot and lets the user reconfirm interrupted actions.
 
+The browser pauses attempts when offline and uses the existing membership check after an opaque disconnect. It honors `Retry-After` on a rate-limited membership check. An unconfirmed command waits for a fresh resync rather than replaying automatically. During resync, the client waits for the matching request ID before enabling input again.
+
 ## Match snapshots and commands
 
 - `room.match` gives `id`, `gameKey`, match `sequence`, `windowId`, `viewVersion`, and the frozen `players` roster. That roster records `memberId`, `name`, `connected`, and `forfeited`. `timer` optionally carries `kind` (`countdown`, `turn`, `round`, `reveal`, or `intermission`) and UTC `deadline`. `endsBy` is the optional hard match deadline.

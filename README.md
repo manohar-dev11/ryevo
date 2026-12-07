@@ -8,6 +8,8 @@ Ryevo is a browser-based multiplayer platform for Discord communities, friends, 
 
 Phase 4 adds the playable library. Both board games support timed or untimed best-of-one, three, and five series. Trivia supports 2–12 players and 160 questions across eight categories. Use one private room for successive games and choose seats before each match. Local development has a ₹0 budget. [Gameplay and settings](docs/GAMEPLAY.md)
 
+Phase 5 polishes discovery and room play with responsive layouts, search, theme and sound preferences, and clearer reconnect feedback. See the measured changes and the proposed next games. [Performance report](docs/PERFORMANCE_REPORT.md) · [Phase 5.5 plan](docs/GAME_EXPANSION.md)
+
 ## Stack
 
 - Go with `net/http` and [Coder WebSocket](https://github.com/coder/websocket) in a modular monolith and monorepo.
@@ -19,6 +21,8 @@ Phase 4 adds the playable library. Both board games support timed or untimed bes
 ## Private alpha deployment
 
 The [Render runbook](docs/RENDER_ALPHA.md) covers deploying one Free Docker service with PostgreSQL, enabling the alpha access code, and checking live guest play over HTTPS and WSS.
+
+The deployed alpha tracks `feature/render-private-alpha`. Development and performance tests use isolated branches and local or CI guest data. Use the [database expiration plan](docs/INFRASTRUCTURE.md#free-postgresql-expiration-plan) to prepare a separately authorized cutover.
 
 ## Run locally on Windows
 
@@ -77,6 +81,8 @@ Pop-Location
 Install Playwright Chromium once with `npx.cmd playwright install chromium` from `web`, or set `$env:RYEVO_CHROME_PATH` to an installed Chrome executable. From `web`, `npm.cmd run test:e2e` starts the Go test harness and Vite on loopback ports 18080 and 15173 with an in-memory SQLite store. Run `npm.cmd run test:e2e -- library.spec.ts` to exercise the three production games. Set `RYEVO_TEST_POSTGRES_URL` to a disposable database connection string to enable the PostgreSQL guest session contract test. The hosted Linux workflow runs `go test -race ./cmd/... ./internal/...`.
 
 After `npm.cmd run build` from `web`, run `npm.cmd run test:alpha` to repeat the production game suite against the Go-served bundle over HTTPS and WSS. This loopback fixture uses ports 18440 and 18443 and a temporary in-memory guest store.
+
+Use `npm.cmd run test:e2e -- polish.spec.ts` for the viewport, theme, sound, and focus checks. Run the [local load fixture](docs/PERFORMANCE_REPORT.md) separately from browsers when measuring capacity.
 
 With `web/dist` built, use a fresh PowerShell terminal to exercise the production serving path locally.
 

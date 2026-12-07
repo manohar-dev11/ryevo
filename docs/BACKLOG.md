@@ -5,7 +5,7 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 ## Epic RYE-E01 · Workspace and platform foundations
 
 - **RYE-101 · P0 · Application foundation (Phase 1).** Establish the Go service and probes, v1 info endpoint, Svelte/TypeScript/Vite/Tailwind preview dashboard, native Windows workflow, production static serving, Docker image, and GitHub Actions checks. **Accept when** Go and Vite start locally, the dashboard verifies connectivity and supports themes and responsive discovery, automated checks and builds run, and the Docker and hosted CI verification status is reported. NFR-001/002/007/010.
-  **Status.** Implemented and verified locally. Hosted Linux race and Docker checks remain pending. [Verification results](../README.md#phase-1-verification)
+  **Status.** Implemented with hosted Linux race and Docker checks. [Verification results](../README.md#phase-1-verification)
 - **RYE-102 · P0 · Implement guest storage and migration.** Depends on RYE-101. SQLite and PostgreSQL use the shared guest verifier and expiry contract. Room, membership, and receipt checkpoints follow the future restart-recovery design. [Phase 2 ADR](adr/0007-phase-2-lobby-persistence.md)
 - **RYE-103 · P0 · Implement anonymous sessions and invitation primitives.** Depends on RYE-102. **Accept when** a browser gets a stable anonymous identity, session expiry and origin validation are tested, and code/link credentials are distinct from membership and absent from logs. AC-01/13.
 
@@ -30,5 +30,12 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 - **RYE-203 · P0 · Complete accessible responsive UI and themes.** Depends on RYE-106/110 and validates all games after RYE-201/202. **Accept when** the approved browser and theme matrix, keyboard-only workflows, text zoom, and screen-reader states pass and the timing accommodation is verified. AC-12.
 - **RYE-204 · P0 · PostgreSQL parity and release image.** Depends on RYE-102/105. **Accept when** Linux CI exercises both stores, the Docker runtime connects to PostgreSQL, and smoke, migration, backup restore, and restart/rollback rehearsals produce evidence. AC-14.
 - **RYE-205 · P0 · Validate MVP safety and capacity.** Depends on RYE-201–RYE-204. **Accept when** spectator secrecy, session and role authorization, queue saturation, room expiry, and the proposed load profile have measured evidence, with findings tracked and launch-critical defects resolved. AC-04/08/12–AC-15.
+- **RYE-206 · Phase 5 · Product polish and load evidence.** Responsive discovery, room controls, shared sound, recovery feedback, and measured local load. Track approved device testing, assistive technology testing, deployment rehearsals, and the reference pilot workload under RYE-203–RYE-205. [Phase 5 evidence](PERFORMANCE_REPORT.md)
 - **RYE-301 · P0 · Prepare and run invitation pilot.** Depends on RYE-205. **Accept when** privacy, eligibility, hosting cost, restore objectives and security contact are approved, operational owners can exercise release procedures, and the team reports the proposed scorecard on the agreed cohort. PRD sections 17, 19, and 20.
 - **RYE-401 · P1 · Discovery spike for future Discord integration.** Depends on PRD D-13 and a future roadmap decision. **Accept when** a reviewed proposal documents minimal OAuth2 scopes, permissions, and bot room sharing while preserving guest access. This task does not block the MVP.
+
+## Epic RYE-E05 · Phase 5.5 game expansion
+
+- **RYE-501 · P0 · Deliver SOS.** First new game. Verify 2–4 players, configurable board dimensions and timers, all scoring directions, multiple lines per move, extra turns, server results, rematches, themes, and a responsive spectator view. [SOS requirements](GAME_EXPANSION.md#sos-first)
+- **RYE-502 · P1 · Prototype the bounded computer-player engine.** Validate immutable seat-scoped input, cancellation, deterministic strategies, and stale-result rejection before enabling production computer seats. [Computer-player proposal](BOT_ENGINE.md)
+- **RYE-503 · P1 · Validate the 12-game catalog.** Deliver the remaining titles in the approved release order. Each requires a registered server module, a lazy view, role/privacy tests, mobile play, and content and operational review. [Game expansion](GAME_EXPANSION.md)

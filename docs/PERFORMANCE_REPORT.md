@@ -1,0 +1,49 @@
+# Phase 5 performance and verification
+
+Measurements on 7 December 2026 compare merged alpha commit `773ffd4` with the product-polish branch. The test host was Windows amd64 with an Intel Core i5-13450HX, 16 logical processors, and 15.7 GiB RAM. Go was 1.27.4 and Node was 22.20.0. The load fixture ran with `GOMAXPROCS=4` and a `GOMEMLIMIT=384MiB` soft GC target. Validation on a physical 8 GB reference laptop remains open.
+
+## Frontend
+
+- **Initial JavaScript.** 106,018 → 88,302 bytes raw. Vite reported 38.47 → 33.57 kB gzipped. The room now loads as its own 26,858-byte chunk when the user goes to a room.
+- **Initial CSS.** 22,979 → 17,227 bytes raw and 6.06 → 4.82 kB gzipped. The room loads a further 6,222 raw bytes for its game styling.
+- **Game chunks.** The board view moved from 5,633 to 5,638 raw bytes. Trivia moved from 4,560 to 5,004 after the private answer feedback changes. Both still load on demand.
+- **Hero and three game covers.** 92,005 → 5,491 raw bytes. Original vector art replaces three bundled raster covers and the earlier hero art.
+- **Game catalog requests.** 5 → 2 in the host's built HTTPS walkthrough, including a host refresh during Trivia. Discovery, admission, and the room share one fetch per document.
+- **Browser heap.** Chromium CDP sampled the host's JavaScript heap after forced GC. At the initial lobby, after Tic-Tac-Toe, after Four in a Row, and after Trivia with one host refresh, the samples were 3.38, 4.31, 4.41, and 4.28 MB before, and 3.50, 4.45, 4.63, and 4.46 MB afterward. This short walkthrough observes two consecutive game switches and a reload. The new controls and lazy modules leave a slightly larger live heap. Image memory, browser RSS, and a long-run leak bound need separate measurements.
+
+To reproduce, run `npm run build` in `web`. The Vite output labels the initial and lazy chunks. Set `RYEVO_BROWSER_EVIDENCE=1` and run `npm run test:alpha -- --grep "six guests" --output test-results/phase5-after`. Use an installed Chromium or the existing Chrome override. The fixture uses only loopback HTTPS, an in-memory guest store, and synthetic identities.
+
+## Backend and load
+
+The isolated broadcast benchmark fixes one active room with two players and eight spectators. Median of three samples at 350 ms per run was **11.31 → 5.28 µs per broadcast**. Allocation fell from **11,003 → 5,289 bytes** and **94 → 45 allocations** per broadcast. One owner builds the public match view once per revision and still builds eligible private seat views individually. Each connection still marshals its own envelope and writes through its own bounded queue. [Projection decision](adr/0011-phase-5-public-projection-reuse.md)
+
+The load fixture starts the real HTTP and WebSocket handlers in process on loopback. It enrolls guests, creates five-member rooms, admits players and spectators, and connects every socket. At the target concurrency, every room starts Tic-Tac-Toe, completes five valid actions while spectators receive updates, returns to the lobby, switches to Four in a Row, and reattaches one spectator with the same identity. The 250- and 500-connection runs pace enrollments and admissions across the regular fixed-window quotas.
+
+Action latency runs from command send to the matching accepted revision at a spectator. Percentiles use the nearest rank. All six optimized scenarios completed every action with zero errors. Live heap is Go heap after GC at the connected plateau and includes the in-process clients. CPU is the Go runtime user-CPU delta during play, switching, and reattachment, expressed as a share of one logical core. Small values can round to zero on Windows.
+
+- **10 connections, 2 rooms, 10 actions.** Mean/p95/p99 action latency was 0.74/1.27/1.27 ms. Baseline p95 was 1.23 ms. Reconnect p95 was 0.58 ms. Live heap was 2.11 MB with 41 goroutines and user CPU below the sample resolution.
+- **25 connections, 5 rooms, 25 actions.** Action latency was 0.43/0.62/0.62 ms. Baseline p95 was 0.71 ms. Reconnect p95 was 5.01 ms. Live heap was 2.90 MB with 89 goroutines and user CPU below the sample resolution.
+- **50 connections, 10 rooms, 50 actions.** Action latency was 1.08/1.98/2.38 ms. Baseline p95 was 1.62 ms. Reconnect p95 was 5.02 ms. Live heap was 3.86 MB with 169 goroutines and user CPU was about 3% of one core.
+- **100 connections, 20 rooms, 100 actions.** Action latency was 1.56/3.65/4.54 ms. Baseline p95 was 2.48 ms. Reconnect p95 was 14.45 ms. Live heap was 5.70 MB with 329 goroutines and user CPU was about 4% of one core.
+- **250 connections, 50 rooms, 250 actions.** Action latency was 6.24/11.88/13.59 ms. Baseline p95 was 6.50 ms. Reconnect p95 was 24.81 ms. Live heap was 11.26 MB with 809 goroutines and user CPU was about 16% of one core.
+- **500 connections, 100 rooms, 500 actions.** Action latency was 12.04/33.79/37.68 ms. Reconnect p95 was 39.60 ms. Live heap was 20.45 MB with 1,609 goroutines and user CPU was about 51% of one core. This stage followed the lower-capacity checks and used the optimized branch.
+
+At 500 connections, the p95 for enrollment, creation, admission, and WebSocket opening with the first snapshot was 1.01, 1.47, 1.45, and 3.24 ms respectively. The plateau heap delta was about 182 kB per five-member room including both client and server objects. All room indexes and socket-handler slots cleared at every size in about 2.0 seconds under the fixture's two-second idle policy. The process returned to nine goroutines before disposing its remaining HTTP fixture, compared with six at setup. The production expiry configuration stays in effect for normal deployments.
+
+The quick loopback samples varied with scheduling, and the first optimized p95 at 250 was higher than baseline. In three alternating fresh-process pairs at 100 connections, the median of observed p95s was 9.60 ms before and 10.36 ms afterward. The isolated broadcast savings did not establish an end-to-end latency improvement. CPU profiles include the Windows network runtime and both client and server activity. Flush and serialization work remain in the socket path. Slow-peer queue and owner behavior remain bounded by the existing tests and transport caps. The default local profile and larger paced runs cover short bursts on SQLite. Render's 64-socket production cap, network RTT, PostgreSQL latency, cold starts, a 30-minute reference load, and long-run memory still need separate evidence.
+
+```powershell
+$env:GOMAXPROCS = '4'
+$env:GOMEMLIMIT = '384MiB'
+$env:RYEVO_LOAD_CONNECTIONS = '10,25,50,100'
+go test -p 2 -tags=ryevo_load -run '^TestLocalRoomLoad$' -count=1 -v -timeout=5m ./internal/httpapi
+go test -p 2 -run '^$' -bench '^BenchmarkRoomBroadcast$' -benchmem -benchtime=350ms -count=3 ./internal/lobby
+```
+
+Set `RYEVO_LOAD_CONNECTIONS=250` and then `500` in separate runs if there is headroom. Use Go's `-cpuprofile` and `-o` pointing to temporary files, and inspect with `go tool pprof -top`. Leave browsers and development builds idle when comparing runs.
+
+## Accessibility and verification scope
+
+Chromium covers both themes at 320, 360, 390, 768, 1024, 1440, and 1920 CSS px, an obscured-height entry form, and a landscape viewport. The suite checks contrast for the main text token pairs, game discovery and category states, keyboard and dialog focus, actual synthesized cue creation after enabling sound, and persisted mute and volume. The independent-context game cases cover touch on narrow boards and Trivia, role isolation, interruption and refresh, and a stable in-room invitation. Physical mobile keyboards, screen-reader sessions, and a cross-engine matrix remain open. [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [Test strategy](TESTING_STRATEGY.md)
+
+Local Go formatting, vet, tests, builds, and module verification passed. Frontend formatting, lint, Svelte and TypeScript checks, 17 unit tests, and the production build passed. The loopback browser suites passed six development cases and two HTTPS/WSS cases. The Go release entry point and npm advisory scans reported zero known vulnerabilities. The production Docker contract is exercised by the hosted image and PostgreSQL tests. [Infrastructure and provider rehearsal](INFRASTRUCTURE.md)
