@@ -3,6 +3,8 @@ package main
 import (
 	"slices"
 	"testing"
+
+	"ryevo/internal/bot"
 )
 
 func TestProductionGameRegistry(t *testing.T) {
@@ -11,6 +13,9 @@ func TestProductionGameRegistry(t *testing.T) {
 	keys := make([]string, 0, len(definitions))
 	for _, d := range definitions {
 		keys = append(keys, d.Key)
+		if !slices.Equal(d.ComputerDifficulties, bot.Levels()) {
+			t.Fatalf("%s computer availability = %v", d.Key, d.ComputerDifficulties)
+		}
 	}
 	if !slices.Equal(keys, []string{"tic-tac-toe", "connect-four", "trivia"}) {
 		t.Fatalf("unexpected production game registrations: %v", keys)

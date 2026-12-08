@@ -47,7 +47,9 @@ The Go composition root registers two board modules and Multiplayer Trivia. The 
 
 The dashboard loads the game catalog once per document and hands it to discovery, room entry, and the lobby. The room bundle loads on navigation and the match views still load by game key. During a room broadcast the owner shares the immutable public match projection across viewers without eligible seats. The frame, viewer ID, permissions, and delivery queue still belong to each recipient. [Projection ADR](adr/0011-phase-5-public-projection-reuse.md)
 
-Future computer players can use a bounded local decision worker. The room supplies immutable seat-scoped input, owns all validation and mutation, and rejects worker results from an old match or action window. [Computer-player proposal](BOT_ENGINE.md)
+### Phase 5.5 computer players
+
+Each registry with supported games starts two Go decision workers and a shared 32-job queue. The owner prepares a typed, immutable view and legal actions, picks a decision time using its existing timer, and receives completed work through a bounded result inbox. The owner checks the match ID, action window, seat sequence, member identity, decision generation, and deadline before using the ordinary validated action path. Production meters heavier searches across workers. Saturation, an expired decision budget, or depleted search allowance can use a precomputed legal action while the window stays open. [Computer-player engine](BOT_ENGINE.md) · [Decision ADR](adr/0012-phase-5-5-computer-decisions.md)
 
 ## Room lifetime and recovery
 
@@ -56,6 +58,8 @@ The room moves from lobby through countdown and active play to results. The host
 The room owner checks expiration on each admission or attach and when its timer wakes. By default, the last detach starts a 30-minute empty-room window. A live attach clears it. New admissions reserve a place for 60 seconds by default to complete attachment. A repeat admission retains the original deadline, and a pending admission can still be cut short by room expiry. At expiry the owner releases match resources and removes room and invitation indexes.
 
 Browser refreshes and transient disconnects can recover the current authorized view within the reservation, while the owner is live. Restart or deployment ends live rooms and matches. A retained database and verifier key preserve guest identity. Proposed match checkpoint and restart behavior is tracked under PRD D-10. [Database design](DATABASE_DESIGN.md#recovery-and-cleanup)
+
+With computer seats present, the last human socket detaching cancels pending decisions. The usual grace period permits a reconnect. The room closes when the last human member leaves or expires. Solo practice uses the same owner and guest session, with fixed seats and no invitation indexes. Its match results remain process-local.
 
 The browser suspends room attempts while offline and resumes when the network returns with the same guest session. A missing command acknowledgement requests a fresh snapshot and leaves the decision to retry with the user. Terminal session and supersession states stop automatic retries. [Protocol](PROTOCOL.md#connect-and-synchronize)
 

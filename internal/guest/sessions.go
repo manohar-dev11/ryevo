@@ -95,7 +95,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) Create(ctx context.Context, name string, now time.Time) (Session, string, error) {
-	name, err := validateName(name)
+	name, err := NormalizeName(name)
 	if err != nil {
 		return Session{}, "", err
 	}
@@ -152,7 +152,8 @@ func (s *Store) verifier(token string) string {
 	return base64.RawURLEncoding.EncodeToString(digest.Sum(nil))
 }
 
-func validateName(name string) (string, error) {
+// NormalizeName applies the public display-name policy to a guest or computer.
+func NormalizeName(name string) (string, error) {
 	if !utf8.ValidString(name) {
 		return "", ErrName
 	}

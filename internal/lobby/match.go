@@ -32,7 +32,7 @@ func (s *state) authorizeGameAction(m *member, cmd Command) (gameAction, error) 
 	if s.match == nil || s.match.ID() != input.MatchID {
 		return gameAction{}, ErrMatch
 	}
-	if m.role != Player || !s.match.HasSeat(m.id) {
+	if m.role != Player || m.computer != nil || !s.match.HasSeat(m.id) {
 		return gameAction{}, ErrForbidden
 	}
 	return input, nil
@@ -108,17 +108,20 @@ func (s *state) start(now time.Time, rematch bool) error {
 		if m.role != Player {
 			continue
 		}
-		if m.peer == nil || m.peer.stopped() || !m.ready {
+		if (!m.ready && !(s.practice() && m.id == s.host)) || (m.computer == nil && !m.livePeer()) {
 			return ErrRoster
 		}
-		players = append(players, game.Participant{MemberID: m.id, Name: m.guest.DisplayName, Connected: true})
+		if m.computer != nil && !module.SupportsComputer(m.computer.Difficulty) {
+			return ErrComputersUnavailable
+		}
+		players = append(players, game.Participant{MemberID: m.id, Name: m.name(), Connected: true, Computer: m.computer != nil})
 	}
 	if len(players) < d.MinPlayers || len(players) > min(s.settings.PlayerLimit, d.MaxPlayers) {
 		return ErrRoster
 	}
 	match, err := game.NewMatch(module, game.MatchSetup{
 		ID: rand.Text(), RoomID: s.owner.id, Now: now, Countdown: s.options.Countdown,
-		Settings: s.settings.GameOptions, Players: players, Rematch: rematch,
+		Settings: s.settings.GameOptions, Players: players, Rematch: rematch, Practice: s.practice(),
 	})
 	if err != nil {
 		return ErrInvalid

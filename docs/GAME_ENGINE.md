@@ -41,6 +41,10 @@ An explicit host leave or expired reservation transfers authority to the earlies
 
 The room may reuse one immutable public view per revision for viewers without a frozen eligible seat. Always build private seat views individually, including on reconnect. The frontend consumes only the authoritative phase, action window, outcome, and deadline for its animation, sound, and timer cues. [Projection ADR](adr/0011-phase-5-public-projection-reuse.md)
 
-Future computer strategies will receive a bounded copy of seat-scoped input. Their output must pass the normal action validation in the room owner after match, window, and seat generation checks. [Computer-player proposal](BOT_ENGINE.md)
+## Computer seats and practice
+
+`RegisterWithComputer` pairs a rules module with an optional typed `ComputerAdapter`. The adapter builds a copied seat-scoped view and enumerates legal actions. A worker selects an index. The room owner checks the current action version and uses the same `Match.Act` and module validation as human actions. A module advances the window when old decisions should expire and keeps it open for independent simultaneous moves, such as Trivia answers. [Computer-player engine](BOT_ENGINE.md)
+
+The host configures computers in the lobby. Computers count toward the player limit and are ready by default. The frozen match roster and public standings mark computer participants. A practice host can start or rematch with a connected, valid roster using one action. Practice results carry `practice: true`. Any future ranking consumer should exclude these results by default and evaluate computer participation in ordinary rooms separately.
 
 The production catalog uses the three statically registered rules. The original relay and duel fixtures remain available to Go tests and the loopback Playwright harness. Test full wire payloads and ensure the largest legal module view fits the 48 KiB projection limit and 64 KiB room snapshot limit. [Testing strategy](TESTING_STRATEGY.md)

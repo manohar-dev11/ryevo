@@ -50,7 +50,7 @@ func TestConcurrentAdmissionAndCapacity(t *testing.T) {
 	if room.Role != Spectator {
 		t.Fatal("spectating host consumed a player seat")
 	}
-	if recovered, newRoom, err := registry.Create(ctx, host, "create", CreateOptions{"tic-tac-toe", "spectate"}); err != nil || newRoom || recovered.RoomID != room.RoomID {
+	if recovered, newRoom, err := registry.Create(ctx, host, "create", CreateOptions{GameKey: "tic-tac-toe", HostMode: "spectate"}); err != nil || newRoom || recovered.RoomID != room.RoomID {
 		t.Fatal("room creation retry did not reuse the original room")
 	}
 	if _, err := registry.Join(ctx, identity("Unknown"), JoinOptions{RoomCode: "ZZZZZZZZZZ", Role: Player}); !errors.Is(err, ErrUnavailable) {
