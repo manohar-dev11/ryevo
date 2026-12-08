@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Phase 5.5 · Computer players and private practice
+
+- Added four computer difficulties to Tic-Tac-Toe, Four in a Row, and Multiplayer Trivia. Computer seats follow the same authoritative game rules and timers as people.
+- Added private solo practice, mixed rosters, and watched computer matches. Hosts can add, name, configure, and remove computers before a match.
+- Added typed strategy registration, a shared bounded worker pool, stale decision rejection, and legal fallback. Added strategy, concurrency, reconnect, and browser coverage. [Engine and extension guide](docs/BOT_ENGINE.md)
+- Scheduled SOS and further expansion in Phase 6.1 and recorded the exploratory RYEVO design phase. [Roadmap](docs/ROADMAP.md)
+
 ## Unreleased · Phase 5 · Product polish and reliability
 
 - Refined the navigation, game discovery, private room controls, and invitation copy feedback. Added original SVG brand and catalog artwork, role-aware game cues, countdown progress, and global sound and volume preferences.

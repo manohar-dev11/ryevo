@@ -34,9 +34,17 @@ Versions, ordering, and pilot release gates are proposed. Phase 0 creates the de
 - Refine the responsive UI, discovery, lobby and three playable games. Verify authorization, reconnection, delivery and cleanup. Measure the built bundle, local gameplay latency, and resource use before and after changes. [Verification](TESTING_STRATEGY.md) · [Performance report](PERFORMANCE_REPORT.md)
 - Record the database expiration plan and preserve free deployment compatibility. Prepare proposals for the next game and the computer-player boundary on an isolated branch.
 
-## Phase 5.5 · Game expansion
+## Phase 5.5 · Shared computer players and practice
 
-- Start with SOS. Grow to 12 playable games as each new module passes rules, authorization, responsiveness, accessibility, and operations checks. Prototype bounded computer-player decisions once authorized. [Game expansion](GAME_EXPANSION.md) · [Computer-player proposal](BOT_ENGINE.md)
+- Add a bounded strategy adapter for the three existing games, private practice, host controls, and watched matches. Exit with game and visibility tests, browser evidence, measured contention alongside human play, and review of the isolated feature branch. [Computer-player engine](BOT_ENGINE.md)
+
+## Phase 6.1 · Game expansion
+
+- Start with SOS in a separately authorized batch after Phase 5.5 review. Grow to 12 playable games as each module passes rules, authorization, responsiveness, accessibility, and operational checks. Reuse the typed computer contract where the rules support it. [Game expansion](GAME_EXPANSION.md)
+
+## Ryevo Originals · Design and playtesting
+
+- Schedule rules research, a competitor review, reusable prototypes, and moderated playtests as a separate milestone before approving RYEVO implementation. Review seat roles and spectator visibility, and use prototype evidence to choose an initial mode and computer-player scope. [Exploratory concept](RYEVO_ORIGINALS.md)
 
 ## Invitation pilot · Target v0.9.0-beta, then v1.0.0
 

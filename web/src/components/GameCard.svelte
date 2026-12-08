@@ -7,12 +7,14 @@
     playable,
     upcoming,
     play,
+    practice,
     guide,
   }: {
     game: Game;
     playable: boolean;
     upcoming: boolean;
     play: () => void;
+    practice?: () => void;
     guide: () => void;
   } = $props();
 </script>
@@ -31,11 +33,21 @@
         class="room-button primary"
         type="button"
         disabled={!playable}
-        aria-label={`Play ${game.title}`}
+        aria-label={`Play Online: ${game.title}`}
         onclick={play}
       >
-        {upcoming ? 'Unavailable' : 'Play'}
+        {upcoming ? 'Unavailable' : 'Play Online'}
       </button>
+      {#if practice}
+        <button
+          class="room-button"
+          type="button"
+          aria-label={`Play vs Computer: ${game.title}`}
+          onclick={practice}
+        >
+          <Icon name="robot" size={17} /> Play vs Computer
+        </button>
+      {/if}
       <button
         class="room-button"
         type="button"
@@ -45,5 +57,6 @@
         How to play
       </button>
     </div>
+    {#if playable && !practice}<p class="computer-unavailable">Computer play unavailable</p>{/if}
   </div>
 </article>

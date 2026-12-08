@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import ComputerFields from './ComputerFields.svelte';
+  import type { Difficulty } from '../lib/computer';
   import {
     createGuest,
     createRoom,
@@ -21,7 +23,7 @@
     onDismiss,
     onJoined,
   }: {
-    mode: 'create' | 'join';
+    mode: 'create' | 'join' | 'practice';
     initialGameKey?: string;
     inviteToken?: string;
     games: GameOption[];
@@ -42,12 +44,21 @@
   let roomCode = $state('');
   let gameKey = $state('tic-tac-toe');
   let role = $state<Role>('player');
+  let difficulty = $state<Difficulty>('medium');
+  let delayMs = $state<number | undefined>(450);
+  let game = $derived(games.find((item) => item.key === gameKey));
+  let levels = $derived(game?.computerDifficulties ?? []);
   let request: AbortController | undefined;
   let createKey: { signature: string; id: string } | undefined;
 
   onMount(() => {
     const previousFocus = document.activeElement;
     gameKey = initialGameKey;
+    if (mode === 'practice') {
+      displayName = 'Player';
+      const available = games.find((item) => item.key === initialGameKey)?.computerDifficulties;
+      if (available?.length && !available.includes('medium')) difficulty = available[0];
+    }
     dialog.showModal();
     void load();
     return () => {
@@ -78,7 +89,8 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || (mode === 'practice' && (!levels.includes(difficulty) || delayMs === undefined)))
+      return;
     const task = new AbortController();
     request = task;
     busy = true;
@@ -88,12 +100,14 @@
         guest = await createGuest(displayName, task.signal, alphaCode.trim() || undefined);
         alphaCode = '';
       }
-      const signature = `${gameKey}/${role}`;
+      const practice =
+        mode === 'practice' && delayMs !== undefined ? { difficulty, delayMs } : undefined;
+      const signature = JSON.stringify({ gameKey, role, practice });
       if (createKey?.signature !== signature) createKey = { signature, id: crypto.randomUUID() };
       const admission =
-        mode === 'create'
-          ? await createRoom(gameKey, role, createKey.id, task.signal)
-          : await joinRoom(inviteToken ? { inviteToken } : { roomCode }, role, task.signal);
+        mode === 'join'
+          ? await joinRoom(inviteToken ? { inviteToken } : { roomCode }, role, task.signal)
+          : await createRoom(gameKey, role, createKey.id, task.signal, practice);
       if (!task.signal.aborted) onJoined(admission.roomId);
     } catch (err) {
       if (task.signal.aborted) return;
@@ -124,7 +138,9 @@
   }}
 >
   <header class="room-panel-heading">
-    <h2 id="entry-title">{mode === 'create' ? 'Create Room' : 'Join Room'}</h2>
+    <h2 id="entry-title">
+      {mode === 'practice' ? 'Play vs Computer' : mode === 'create' ? 'Create Room' : 'Join Room'}
+    </h2>
     <button type="button" class="room-button" onclick={onDismiss} aria-label="Close dialog">
       Close
     </button>
@@ -137,7 +153,9 @@
   {:else}
     <form class="room-form" onsubmit={submit}>
       {#if guest}
-        <p>Joining as <strong>{guest.displayName}</strong></p>
+        <p>
+          {mode === 'practice' ? 'Playing as' : 'Joining as'} <strong>{guest.displayName}</strong>
+        </p>
       {:else}
         <label>
           Guest nickname <input
@@ -159,7 +177,10 @@
           </label>
         {/if}
       {/if}
-      {#if mode === 'create'}
+      {#if mode === 'practice'}
+        <p><strong>{game?.name}</strong> · Private practice</p>
+        <ComputerFields {levels} bind:difficulty bind:delayMs />
+      {:else if mode === 'create'}
         <label>
           Game <select bind:value={gameKey}>
             <option value="">Choose later</option>
@@ -179,16 +200,27 @@
           />
         </label>
       {/if}
-      <label>
-        Participation
-        <select bind:value={role}>
-          <option value="player">{mode === 'create' ? 'Play & Host' : 'Player'}</option>
-          <option value="spectator">{mode === 'create' ? 'Spectate & Host' : 'Spectator'}</option>
-        </select>
-      </label>
+      {#if mode !== 'practice'}<label>
+          Participation
+          <select bind:value={role}>
+            <option value="player">{mode === 'create' ? 'Play & Host' : 'Player'}</option>
+            <option value="spectator">{mode === 'create' ? 'Spectate & Host' : 'Spectator'}</option>
+          </select>
+        </label>{/if}
       {#if error}<p class="room-error" role="alert">{error}</p>{/if}
-      <button class="room-button primary" type="submit" disabled={busy} aria-busy={busy}>
-        {busy ? 'Working…' : mode === 'create' ? 'Create room' : 'Join room'}
+      <button
+        class="room-button primary"
+        type="submit"
+        disabled={busy || (mode === 'practice' && !levels.length)}
+        aria-busy={busy}
+      >
+        {busy
+          ? 'Working…'
+          : mode === 'practice'
+            ? 'Open practice room'
+            : mode === 'create'
+              ? 'Create room'
+              : 'Join room'}
       </button>
     </form>
   {/if}

@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"ryevo/internal/bot"
 	"ryevo/internal/config"
 	"ryevo/internal/game"
 	"ryevo/internal/games/boards"
@@ -61,9 +62,9 @@ func productionRegistrations() []game.Registration {
 		panic(err)
 	}
 	return []game.Registration{
-		game.Register(boards.TicTacToe()),
-		game.Register(boards.FourInARow()),
-		game.Register(quiz),
+		boards.TicTacToe().Registration(),
+		boards.FourInARow().Registration(),
+		quiz.Registration(),
 	}
 }
 
@@ -98,6 +99,9 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger, games *gam
 		roomOptions := lobby.Options{Grace: cfg.Grace, Idle: cfg.RoomIdle, Games: games}
 		if cfg.PublicOrigin != "" {
 			roomOptions.MaxRooms = 16
+		}
+		if cfg.Environment == "production" {
+			roomOptions.ComputerSearchPerSecond = bot.ProductionSearchPerSecond
 		}
 		rooms := lobby.NewRegistry(roomOptions)
 		defer rooms.Close()

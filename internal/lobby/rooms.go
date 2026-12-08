@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"ryevo/internal/bot"
 	"ryevo/internal/game"
 	"ryevo/internal/guest"
 )
@@ -93,14 +94,16 @@ type Admission struct {
 	Role     string  `json:"role"`
 	Phase    string  `json:"phase"`
 	Invite   *Invite `json:"invitation,omitempty"`
+	Practice bool    `json:"practice,omitempty"`
 }
 
 type Options struct {
-	Grace, Idle time.Duration
-	Countdown   time.Duration
-	MaxRooms    int
-	Now         func() time.Time
-	Games       *game.Registry
+	Grace, Idle             time.Duration
+	Countdown               time.Duration
+	MaxRooms                int
+	Now                     func() time.Time
+	Games                   *game.Registry
+	ComputerSearchPerSecond time.Duration
 }
 
 type Registry struct {
@@ -111,6 +114,7 @@ type Registry struct {
 	ctx                  context.Context
 	cancel               context.CancelFunc
 	wg                   sync.WaitGroup
+	computers            *bot.Pool
 }
 
 func NewRegistry(options Options) *Registry {
@@ -124,8 +128,15 @@ func NewRegistry(options Options) *Registry {
 		options.Countdown = 3 * time.Second
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Registry{options: options, ctx: ctx, cancel: cancel,
+	registry := &Registry{options: options, ctx: ctx, cancel: cancel,
 		rooms: make(map[string]*room), codes: make(map[string]*room), tokens: make(map[string]*room), creations: make(map[string]*room)}
+	for _, definition := range options.Games.Definitions() {
+		if len(definition.ComputerDifficulties) != 0 {
+			registry.computers = bot.NewPool(ctx, options.ComputerSearchPerSecond)
+			break
+		}
+	}
+	return registry
 }
 
 func (r *Registry) Close() {
@@ -133,11 +144,25 @@ func (r *Registry) Close() {
 	r.cancel()
 	r.mu.Unlock()
 	r.wg.Wait()
+	if r.computers != nil {
+		r.computers.Close()
+	}
 }
 
 type CreateOptions struct {
-	GameKey  string `json:"gameKey"`
-	HostMode string `json:"hostMode"`
+	GameKey  string        `json:"gameKey"`
+	HostMode string        `json:"hostMode"`
+	Practice *bot.Settings `json:"practice,omitempty"`
+}
+
+func (o CreateOptions) sameAs(other CreateOptions) bool {
+	if o.GameKey != other.GameKey || o.HostMode != other.HostMode {
+		return false
+	}
+	if o.Practice == nil || other.Practice == nil {
+		return o.Practice == other.Practice
+	}
+	return *o.Practice == *other.Practice
 }
 
 func (r *Registry) Create(ctx context.Context, who guest.Session, key string, options CreateOptions) (Admission, bool, error) {
@@ -149,9 +174,21 @@ func (r *Registry) Create(ctx context.Context, who guest.Session, key string, op
 	default:
 		return Admission{}, false, ErrInvalid
 	}
-	playerLimit := r.options.definition(options.GameKey).MaxPlayers
+	definition := r.options.definition(options.GameKey)
+	playerLimit, spectatorLimit := definition.MaxPlayers, min(8, roomCapacity-definition.MaxPlayers)
+	if options.Practice != nil {
+		if role != Player || options.GameKey == "" || definition.MinPlayers < 2 {
+			return Admission{}, false, ErrPractice
+		}
+		settings, err := r.options.computerSettings(options.GameKey, *options.Practice)
+		if err != nil {
+			return Admission{}, false, err
+		}
+		options.Practice = &settings
+		playerLimit, spectatorLimit = definition.MinPlayers, 1
+	}
 	settings, err := r.options.configure(Settings{
-		GameKey: options.GameKey, PlayerLimit: playerLimit, SpectatorLimit: min(8, roomCapacity-playerLimit),
+		GameKey: options.GameKey, PlayerLimit: playerLimit, SpectatorLimit: spectatorLimit,
 	})
 	if !ValidRequestID(key) || err != nil {
 		return Admission{}, false, ErrInvalid
@@ -164,7 +201,7 @@ func (r *Registry) Create(ctx context.Context, who guest.Session, key string, op
 	r.mu.Lock()
 	if old := r.creations[receipt]; old != nil {
 		r.mu.Unlock()
-		if old.created != options {
+		if !old.created.sameAs(options) {
 			return Admission{}, false, ErrConflict
 		}
 		result, err := call(ctx, old, func(s *state, _ time.Time) (Admission, error) {
@@ -180,18 +217,29 @@ func (r *Registry) Create(ctx context.Context, who guest.Session, key string, op
 		r.mu.Unlock()
 		return Admission{}, false, ErrLimit
 	}
-	code := roomCode()
-	for r.codes[code] != nil {
-		code = roomCode()
-	}
-	owner := &room{id: rand.Text(), code: code, token: rand.Text(), receipt: receipt, created: options,
+	owner := &room{id: rand.Text(), receipt: receipt, created: options,
 		mailbox: make(chan work, 64), wake: make(chan struct{}, 1), done: make(chan struct{})}
+	if r.computers != nil {
+		owner.decisions = make(chan computerDecision, game.MaxPlayers)
+	}
 	s := &state{owner: owner, options: r.options, settings: settings, members: make(map[string]*member),
 		removed: make(map[string]bool), stream: rand.Text(), revision: 1, emptyUntil: now.Add(r.options.Idle)}
 	m := s.admit(who, role, now)
 	s.host = m.id
+	if options.Practice == nil {
+		owner.code = roomCode()
+		for r.codes[owner.code] != nil {
+			owner.code = roomCode()
+		}
+		owner.token = rand.Text()
+		r.codes[owner.code], r.tokens[owner.token] = owner, owner
+	} else {
+		for range playerLimit - 1 {
+			s.admitComputer(*options.Practice)
+		}
+	}
 	result := s.admission(m, true)
-	r.rooms[owner.id], r.codes[owner.code], r.tokens[owner.token], r.creations[receipt] = owner, owner, owner, owner
+	r.rooms[owner.id], r.creations[receipt] = owner, owner
 	r.wg.Add(1)
 	go r.run(owner, s)
 	r.mu.Unlock()
@@ -265,6 +313,7 @@ type room struct {
 	mailbox                  chan work
 	wake                     chan struct{}
 	done                     chan struct{}
+	decisions                chan computerDecision
 }
 
 func (r *room) notify() {
@@ -321,6 +370,7 @@ func call[T any](ctx context.Context, owner *room, fn func(*state, time.Time) (T
 func (r *Registry) run(owner *room, s *state) {
 	defer r.wg.Done()
 	defer func() {
+		s.cancelComputers()
 		if s.match != nil {
 			s.match.Close()
 		}
@@ -340,9 +390,14 @@ func (r *Registry) run(owner *room, s *state) {
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
 	for s.closeCode == 0 {
+		if s.computerCount != 0 && s.updateComputers(r.ctx, r.computers, r.options.Now()) {
+			s.publish(r.options.Now())
+			continue
+		}
 		timer.Stop()
 		var alarm <-chan time.Time
-		if when, _ := s.nextExpiry(); !when.IsZero() {
+		when, _ := s.nextExpiry()
+		if when = earliest(when, s.nextComputerWake()); !when.IsZero() {
 			timer.Reset(when.Sub(r.options.Now()))
 			alarm = timer.C
 		}
@@ -353,6 +408,19 @@ func (r *Registry) run(owner *room, s *state) {
 			s.expire(r.options.Now())
 		case <-owner.wake:
 			s.expire(r.options.Now())
+		case decision := <-owner.decisions:
+			now := r.options.Now()
+			s.expire(now)
+			if s.closeCode == 0 {
+				changed := s.applyComputer(decision, now)
+				// Coalesce already completed simultaneous answers into one snapshot.
+				for range len(owner.decisions) {
+					changed = s.applyComputer(<-owner.decisions, now) || changed
+				}
+				if changed {
+					s.publish(now)
+				}
+			}
 		case request := <-owner.mailbox:
 			now := r.options.Now()
 			s.expire(now)

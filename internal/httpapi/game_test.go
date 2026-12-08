@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -60,6 +61,13 @@ func TestGameWireProjectionsAndRefresh(t *testing.T) {
 	hostSocket := f.socket(room.RoomID, host, browserOrigin, 101)
 	first := f.socket(room.RoomID, one, browserOrigin, 101)
 	second := f.socket(room.RoomID, two, browserOrigin, 101)
+	// The upgrade can finish before the room owner attaches its new peer.
+	// Wait for those roster revisions before sending versioned lobby commands.
+	gameWireView(t, hostSocket, func(f lobby.Frame) bool {
+		return len(f.Room.Members) == 3 && !slices.ContainsFunc(f.Room.Members, func(m lobby.MemberView) bool {
+			return m.Presence != "connected"
+		})
+	})
 
 	send := func(conn *websocket.Conn, id, kind, body string) {
 		t.Helper()

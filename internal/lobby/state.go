@@ -9,16 +9,18 @@ import (
 	"sort"
 	"time"
 
+	"ryevo/internal/bot"
 	"ryevo/internal/game"
 	"ryevo/internal/guest"
 )
 
 type MemberView struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Role     string `json:"role"`
-	Presence string `json:"presence"`
-	Ready    bool   `json:"ready"`
+	ID       string        `json:"id"`
+	Name     string        `json:"name"`
+	Role     string        `json:"role"`
+	Presence string        `json:"presence"`
+	Ready    bool          `json:"ready"`
+	Computer *bot.Settings `json:"computer,omitempty"`
 }
 
 type Snapshot struct {
@@ -30,6 +32,7 @@ type Snapshot struct {
 	Members     []MemberView `json:"members"`
 	Match       *game.View   `json:"match,omitempty"`
 	CanSpectate bool         `json:"canSpectate,omitempty"`
+	Practice    bool         `json:"practice,omitempty"`
 }
 
 const receiptCapacity = 128
@@ -44,7 +47,17 @@ type member struct {
 	receipts        map[string][32]byte
 	ring            [receiptCapacity]string
 	next            int
+	computer        *bot.Settings
 }
+
+func (m *member) name() string {
+	if m.computer != nil {
+		return m.computer.Name
+	}
+	return m.guest.DisplayName
+}
+
+func (m *member) livePeer() bool { return m.peer != nil && !m.peer.stopped() }
 
 func (m *member) remember(id string, digest [32]byte) {
 	if m.receipts == nil {
@@ -68,9 +81,17 @@ type state struct {
 	emptyUntil          time.Time
 	closeCode           int
 	closeReason         string
+	computerCount       int
+	computerSerial      int
+	computerAttempts    int
+	computerWindowUntil time.Time
+	computerTurns       map[string]*computerWork
+	computerGeneration  uint64
 }
 
 func (s *state) close(code int, reason string) { s.closeCode, s.closeReason = code, reason }
+
+func (s *state) practice() bool { return s.owner != nil && s.owner.created.Practice != nil }
 
 func (s *state) admit(who guest.Session, role string, now time.Time) *member {
 	s.nextOrder++
@@ -84,8 +105,8 @@ func (s *state) invite() Invite {
 }
 
 func (s *state) admission(m *member, includeInvite bool) Admission {
-	value := Admission{RoomID: s.owner.id, MemberID: m.id, Role: m.role, Phase: s.phase()}
-	if includeInvite && s.host == m.id {
+	value := Admission{RoomID: s.owner.id, MemberID: m.id, Role: m.role, Phase: s.phase(), Practice: s.practice()}
+	if includeInvite && s.host == m.id && !s.practice() {
 		invite := s.invite()
 		value.Invite = &invite
 	}
@@ -108,7 +129,7 @@ func (owner *room) Invitation(ctx context.Context, who guest.Session) (Invite, e
 		if m == nil {
 			return Invite{}, ErrUnavailable
 		}
-		if s.host != m.id {
+		if s.host != m.id || s.practice() {
 			return Invite{}, ErrForbidden
 		}
 		return s.invite(), nil
@@ -250,6 +271,11 @@ func (s *state) apply(m *member, cmd Command, now time.Time) error {
 			return ErrForbidden
 		}
 		return s.hostAction(m, cmd, now)
+	case "room.add_computer", "room.update_computer", "room.remove_computer":
+		if s.host != m.id {
+			return ErrForbidden
+		}
+		return s.manageComputer(cmd, now)
 	case "room.start_match", "room.end_match", "room.return_to_lobby", "room.rematch":
 		if s.host != m.id {
 			return ErrForbidden
@@ -304,7 +330,7 @@ func (s *state) hostAction(host *member, cmd Command, now time.Time) error {
 			return err
 		}
 		target := s.byID(input.ID)
-		if target == nil || target == host {
+		if target == nil || target == host || target.computer != nil {
 			return ErrInvalid
 		}
 		if cmd.Type == "room.transfer_host" {
@@ -364,6 +390,9 @@ func (s *state) setRole(m *member, role string, now time.Time) error {
 	if m.role == role {
 		return nil
 	}
+	if s.practice() || m.computer != nil {
+		return ErrPractice
+	}
 	if s.match != nil && (m.id == s.host || role != Spectator || !s.match.AllowsActiveSpectating()) {
 		return ErrPhase
 	}
@@ -380,6 +409,9 @@ func (s *state) setRole(m *member, role string, now time.Time) error {
 
 func (s *state) setSettings(settings Settings, playerIDs *[]string) error {
 	switching := settings.GameKey != s.settings.GameKey
+	if s.practice() && (switching || settings.PlayerLimit != s.settings.PlayerLimit || settings.SpectatorLimit != s.settings.SpectatorLimit) {
+		return ErrPractice
+	}
 	if !switching && len(settings.GameOptions) == 0 {
 		settings.GameOptions = s.settings.GameOptions
 	}
@@ -432,10 +464,26 @@ func (s *state) lobbyPlayers(settings Settings, requested *[]string, switching b
 		if hostPlays {
 			players[s.host] = true
 		}
+		for _, m := range s.members {
+			if m.computer != nil {
+				players[m.id] = true
+			}
+		}
 		for _, m := range s.orderedMembers() {
 			if m.role == Player && (!switching || len(players) < settings.PlayerLimit) {
 				players[m.id] = true
 			}
+		}
+	}
+	for _, m := range s.members {
+		if m.computer == nil {
+			continue
+		}
+		if settings.GameKey != "" && !s.options.Games.Lookup(settings.GameKey).SupportsComputer(m.computer.Difficulty) {
+			return nil, ErrComputersUnavailable
+		}
+		if !players[m.id] {
+			return nil, ErrComputerRoster
 		}
 	}
 	if len(players) > settings.PlayerLimit || len(s.members)-len(players) > settings.SpectatorLimit {
@@ -446,12 +494,17 @@ func (s *state) lobbyPlayers(settings Settings, requested *[]string, switching b
 
 func (s *state) resetReady() {
 	for _, m := range s.members {
-		m.ready = false
+		m.ready = m.computer != nil
 	}
 }
 
 func (s *state) remove(m *member, reason string, code int, now time.Time) {
-	delete(s.members, m.guest.ID)
+	if m.computer == nil {
+		delete(s.members, m.guest.ID)
+	} else {
+		delete(s.members, computerKey(m.id))
+		s.computerCount--
+	}
 	if m.peer != nil {
 		m.peer.Stop(code, reason)
 	}
@@ -460,6 +513,9 @@ func (s *state) remove(m *member, reason string, code int, now time.Time) {
 		if s.match != nil {
 			s.match.PlayerEvent(now, m.id, game.Departed)
 		}
+	}
+	if s.computerCount != 0 && s.computerCount == len(s.members) {
+		s.close(CloseRoom, "The last human guest left the room")
 	}
 }
 
@@ -475,6 +531,9 @@ func (s *state) nextExpiry() (time.Time, *member) {
 	}
 	var due *member
 	for _, m := range s.members {
+		if m.computer != nil {
+			continue
+		}
 		target := m.guest.ExpiresAt
 		if m.peer == nil && m.until.Before(target) {
 			target = m.until
@@ -500,6 +559,9 @@ func (s *state) expire(now time.Time) {
 		default:
 			s.match.Tick(now)
 		}
+		if s.closeCode != 0 {
+			return
+		}
 		changed = true
 	}
 	var disconnected []*member
@@ -523,7 +585,7 @@ func (s *state) expire(now time.Time) {
 func (s *state) publish(now time.Time) {
 	var first *member
 	for _, m := range s.members {
-		if m.peer != nil && !m.peer.stopped() && (first == nil || m.order < first.order) {
+		if m.livePeer() && (first == nil || m.order < first.order) {
 			first = m
 		}
 	}
@@ -542,7 +604,7 @@ func (s *state) publish(now time.Time) {
 	views := s.memberViews()
 	var publicMatch *game.View
 	for _, m := range s.members {
-		if m.peer == nil || m.peer.stopped() {
+		if !m.livePeer() {
 			continue
 		}
 		var projection *game.View
@@ -573,18 +635,18 @@ func (s *state) memberViews() []MemberView {
 	views := make([]MemberView, 0, len(ordered))
 	for _, m := range ordered {
 		presence := "joining"
-		if m.peer != nil && !m.peer.stopped() {
+		if m.computer != nil || m.livePeer() {
 			presence = "connected"
 		} else if m.attached {
 			presence = "reconnecting"
 		}
-		views = append(views, MemberView{ID: m.id, Name: m.guest.DisplayName, Role: m.role, Ready: m.ready, Presence: presence})
+		views = append(views, MemberView{ID: m.id, Name: m.name(), Role: m.role, Ready: m.ready, Presence: presence, Computer: m.computer})
 	}
 	return views
 }
 
 func (s *state) snapshot(viewer *member, now time.Time, members []MemberView, publicMatch *game.View) Frame {
-	room := &Snapshot{ID: s.owner.id, Phase: s.phase(), HostID: s.host, ViewerID: viewer.id, Settings: s.settings, Members: members}
+	room := &Snapshot{ID: s.owner.id, Phase: s.phase(), HostID: s.host, ViewerID: viewer.id, Settings: s.settings, Members: members, Practice: s.practice()}
 	if s.match != nil {
 		room.Match = publicMatch
 		if room.Match == nil {

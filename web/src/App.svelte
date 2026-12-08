@@ -27,7 +27,7 @@
   let catalogRequest: AbortController | undefined;
   let catalogFailed = $state(false);
   let roomId = $state<string>();
-  let entry = $state<'create' | 'join'>();
+  let entry = $state<'create' | 'join' | 'practice'>();
   let initialGameKey = $state('tic-tac-toe');
   let guide = $state<Game>();
   let liveGames = $state<GameOption[]>([]);
@@ -72,9 +72,9 @@
     }
   }
 
-  function create(gameKey = 'tic-tac-toe') {
+  function create(gameKey = 'tic-tac-toe', mode: 'create' | 'practice' = 'create') {
     initialGameKey = gameKey;
-    entry = 'create';
+    entry = mode;
   }
 
   onMount(() => {
@@ -322,6 +322,11 @@
                 playable={multiplayer && !!availability?.playable}
                 upcoming={multiplayer && liveGames.length > 0 && !availability?.playable}
                 play={() => create(game.id)}
+                practice={multiplayer &&
+                availability?.playable &&
+                availability.computerDifficulties?.length
+                  ? () => create(game.id, 'practice')
+                  : undefined}
                 guide={() => (guide = game)}
               />
             </li>

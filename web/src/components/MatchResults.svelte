@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { MatchResult } from '../lib/match';
   import Scoreboard from './Scoreboard.svelte';
+  import Icon from './Icon.svelte';
 
   let { result }: { result: MatchResult } = $props();
   let standings = $derived(result.participants);
@@ -18,6 +19,10 @@
     engine_error: 'The game could not continue.',
   };
 </script>
+
+{#if result.practice}<p class="practice-label">
+    <Icon name="robot" size={17} /> Practice result
+  </p>{/if}
 
 {#if result.outcome === 'abandoned'}
   <p>{reasons[result.reason]}</p>

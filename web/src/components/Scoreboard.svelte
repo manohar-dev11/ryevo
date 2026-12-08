@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Standing } from '../lib/match';
+  import Icon from './Icon.svelte';
 
   let {
     standings,
@@ -27,6 +28,9 @@
       </span>
       <span class="score-name">
         <strong>{player.name}</strong>
+        {#if player.computer}<span class="computer-badge">
+            <Icon name="robot" size={14} /> Computer
+          </span>{/if}
         {#if player.team}<span>Team {player.team}</span>{/if}
         {#if player.forfeited}<span>Forfeited</span>{/if}
       </span>

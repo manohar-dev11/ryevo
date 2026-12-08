@@ -8,6 +8,7 @@ import {
   type MatchSnapshot,
   type RoomPhase,
 } from './match';
+import { readComputer, type ComputerSettings, type Difficulty } from './computer';
 
 export type Role = 'player' | 'spectator';
 
@@ -24,6 +25,7 @@ export interface GameOption {
   maxPlayers: number;
   playable: boolean;
   options?: IntegerOption[];
+  computerDifficulties?: Difficulty[];
 }
 
 interface IntegerOption {
@@ -48,6 +50,7 @@ export interface RoomMember {
   role: Role;
   presence: 'joining' | 'connected' | 'reconnecting';
   ready: boolean;
+  computer?: ComputerSettings;
 }
 
 export interface RoomSnapshot {
@@ -59,6 +62,7 @@ export interface RoomSnapshot {
   members: RoomMember[];
   match?: MatchSnapshot;
   canSpectate?: boolean;
+  practice?: boolean;
 }
 
 export function readyToStart(room: RoomSnapshot, game: GameOption | undefined): boolean {
@@ -67,7 +71,11 @@ export function readyToStart(room: RoomSnapshot, game: GameOption | undefined): 
     !!game?.playable &&
     players.length >= game.minPlayers &&
     players.length <= Math.min(room.settings.playerLimit, game.maxPlayers) &&
-    players.every((player) => player.presence === 'connected' && player.ready)
+    players.every(
+      (player) =>
+        player.presence === 'connected' &&
+        (player.ready || (room.practice && player.id === room.hostId)),
+    )
   );
 }
 
@@ -135,10 +143,16 @@ export function createGuest(displayName: string, signal?: AbortSignal, alphaCode
   });
 }
 
-export function createRoom(gameKey: string, role: Role, key: string, signal?: AbortSignal) {
+export function createRoom(
+  gameKey: string,
+  role: Role,
+  key: string,
+  signal?: AbortSignal,
+  practice?: ComputerSettings,
+) {
   return request<Admission>('/rooms', {
     method: 'POST',
-    body: JSON.stringify({ gameKey, hostMode: role === 'player' ? 'play' : 'spectate' }),
+    body: JSON.stringify({ gameKey, hostMode: role === 'player' ? 'play' : 'spectate', practice }),
     headers: { 'Idempotency-Key': key },
     signal,
   });
@@ -243,6 +257,7 @@ export function decodeFrame(text: string): Frame | undefined {
       settings.spectatorLimit < 1 ||
       settings.spectatorLimit + settings.playerLimit > roomCapacity ||
       (room.canSpectate !== undefined && typeof room.canSpectate !== 'boolean') ||
+      (room.practice !== undefined && typeof room.practice !== 'boolean') ||
       !Array.isArray(room.members) ||
       room.members.length > roomCapacity
     )
@@ -250,11 +265,13 @@ export function decodeFrame(text: string): Frame | undefined {
     const members: RoomMember[] = [];
     for (const raw of room.members) {
       const member = record(raw);
+      const computer = readComputer(member?.computer);
       if (
         typeof member?.id !== 'string' ||
         typeof member.name !== 'string' ||
         (member.role !== 'player' && member.role !== 'spectator') ||
         typeof member.ready !== 'boolean' ||
+        (member.computer !== undefined && (!computer || member.role !== 'player')) ||
         (member.presence !== 'joining' &&
           member.presence !== 'connected' &&
           member.presence !== 'reconnecting')
@@ -266,6 +283,7 @@ export function decodeFrame(text: string): Frame | undefined {
         role: member.role,
         ready: member.ready,
         presence: member.presence,
+        ...(computer ? { computer } : {}),
       });
     }
     const gameOptions = record(settings.gameOptions);
@@ -293,6 +311,7 @@ export function decodeFrame(text: string): Frame | undefined {
         members,
         match,
         canSpectate: room.canSpectate,
+        ...(room.practice !== undefined ? { practice: room.practice } : {}),
         settings: {
           gameKey: settings.gameKey,
           playerLimit: settings.playerLimit,

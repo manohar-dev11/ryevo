@@ -22,6 +22,8 @@ Phase 1 JSON errors use `error.code`, `error.message`, and `error.requestId`. Re
 
 The shareable link opens `/join#invite=<opaque-token>`. Production `inviteUrl` values use the configured public HTTPS origin, and local development returns a relative path. The client submits the token in a POST body and clears the fragment from navigation history after redemption. Room identifiers alone confer no access. State-bearing REST responses use JSON. Mutating REST requests accept JSON with bounded sizes and verify the same-origin session request policy before executing. Use a correlation ID in responses and logs with credential redaction.
 
+`GET /api/v1/games` includes `computerDifficulties` for supported titles. The current values are `easy`, `medium`, `hard`, and `expert`. To create solo practice, set `hostMode` to `play` and supply a supported game and `practice` with `difficulty`, optional `name`, and optional `delayMs`. Admission and membership responses for practice include `practice: true` and omit `invitation`. The invitation endpoint returns `403 FORBIDDEN` for the practice host. Retries compare the normalized settings under the same idempotency key.
+
 ## Connect and synchronize
 
 Upgrade `GET /ws/v1/rooms/{roomId}` using subprotocol `ryevo.v1.json`. Validate Origin, session, membership, and expiration, then have the owner attach a new connection generation. Send `room.snapshot` as the first application frame. Its stream ID identifies this owner lifetime, and its revision orders published updates within that stream. Close a superseded connection with an application close reason and ignore its late callbacks. A source of stale UI such as an old tab must not silently take the connection back. Require a user action to reclaim it.
@@ -55,6 +57,14 @@ The owner checks current attachment and membership before inspecting the last 12
 
 The browser pauses attempts when offline and uses the existing membership check after an opaque disconnect. It honors `Retry-After` on a rate-limited membership check. An unconfirmed command waits for a fresh resync rather than replaying automatically. During resync, the client waits for the matching request ID before enabling input again.
 
+### Computer commands
+
+- `room.add_computer` accepts `difficulty`, optional `name`, and optional `delayMs` from 50 to 2500 milliseconds. The default delay is 450 ms. Omitting the name assigns a server name.
+- `room.update_computer` accepts `targetMemberId` and the same settings. An omitted or empty name keeps the current name. Omitted delay uses the default.
+- `room.remove_computer` accepts `targetMemberId`. Keep computer IDs in `room.set_settings.playerIds` until removed. A game change must support all seated computers and fit the roster.
+
+The owner accepts these commands from the current host during the lobby phase. Practice permits editing the opponent and the chosen game's options. `room.members[].computer` contains the effective settings on computer members. `room.practice` marks a solo room. `room.match.players` and result standings carry optional `computer: true` for computer seats. The result also carries `practice: true` in a solo room. Both markers are additive v1 fields. Computer decisions enter the owner internally using a matching window and seat sequence.
+
 ## Match snapshots and commands
 
 - `room.match` gives `id`, `gameKey`, match `sequence`, `windowId`, `viewVersion`, and the frozen `players` roster. That roster records `memberId`, `name`, `connected`, and `forfeited`. `timer` optionally carries `kind` (`countdown`, `turn`, `round`, `reveal`, or `intermission`) and UTC `deadline`. `endsBy` is the optional hard match deadline.
@@ -85,6 +95,7 @@ The production action objects use a zero-based `cell` in Tic-Tac-Toe, a zero-bas
 
 - **Authentication and access.** `SESSION_REQUIRED` or `SESSION_EXPIRED` (HTTP 401), `FORBIDDEN` (403), `ROOM_UNAVAILABLE` (404 for unavailable or inaccessible rooms), and `ROOM_FULL` (409 for validated admission). Use a generic upgrade denial where membership is unverified.
 - **Invalid or stale input.** `INVALID_INPUT` (400 for REST), `STALE_STATE`, `STALE_ACTION`, `MATCH_MISMATCH`, `INVALID_PHASE`, `ACTION_REJECTED`, and `REQUEST_ID_CONFLICT`. `GAME_UNAVAILABLE` indicates a preview or empty selection. `ROSTER_NOT_READY` indicates that the roster fails start requirements. Request a snapshot for stale state. Rule errors use stable public descriptions.
+- **Computer roster.** `COMPUTERS_UNAVAILABLE` indicates an unsupported game or difficulty. `COMPUTER_ROSTER` rejects a roster that unseats an existing computer. `COMPUTER_LIMIT` is a retryable add quota. `PRACTICE_ROOM` protects practice seats and mode.
 - **Transient service.** `RATE_LIMITED` (429 with `Retry-After`), `ROOM_BUSY` and `SERVICE_UNAVAILABLE` (503). Slow sockets are disconnected with a retryable close reason.
 - **Terminal WebSocket outcomes.** Application close codes `4401` (session ended), `4404` (room unavailable), and `4409` (connection superseded). Reconnect after `1013` (temporary overload) subject to backoff. Use protocol close behavior for oversized or malformed messages, and generic reasons for peer-visible close text.
 

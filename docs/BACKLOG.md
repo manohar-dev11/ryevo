@@ -34,8 +34,9 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 - **RYE-301 · P0 · Prepare and run invitation pilot.** Depends on RYE-205. **Accept when** privacy, eligibility, hosting cost, restore objectives and security contact are approved, operational owners can exercise release procedures, and the team reports the proposed scorecard on the agreed cohort. PRD sections 17, 19, and 20.
 - **RYE-401 · P1 · Discovery spike for future Discord integration.** Depends on PRD D-13 and a future roadmap decision. **Accept when** a reviewed proposal documents minimal OAuth2 scopes, permissions, and bot room sharing while preserving guest access. This task does not block the MVP.
 
-## Epic RYE-E05 · Phase 5.5 game expansion
+## Epic RYE-E05 · Computer players and game expansion
 
-- **RYE-501 · P0 · Deliver SOS.** First new game. Verify 2–4 players, configurable board dimensions and timers, all scoring directions, multiple lines per move, extra turns, server results, rematches, themes, and a responsive spectator view. [SOS requirements](GAME_EXPANSION.md#sos-first)
-- **RYE-502 · P1 · Prototype the bounded computer-player engine.** Validate immutable seat-scoped input, cancellation, deterministic strategies, and stale-result rejection before enabling production computer seats. [Computer-player proposal](BOT_ENGINE.md)
+- **RYE-501 · P0 · Deliver SOS in Phase 6.1.** Verify 2–4 players, configurable board dimensions and timers, all scoring directions, multiple lines per move, extra turns, server results, rematches, themes, and a responsive spectator view. [SOS requirements](GAME_EXPANSION.md#sos-first)
+- **RYE-502 · P0 · Deliver Phase 5.5 computer players and private practice.** Verify immutable seat-scoped input, cancellation, four difficulty levels in the three current games, stale-result rejection, spectating hosts, and browser practice and rematches. [Computer-player engine](BOT_ENGINE.md)
 - **RYE-503 · P1 · Validate the 12-game catalog.** Deliver the remaining titles in the approved release order. Each requires a registered server module, a lazy view, role/privacy tests, mobile play, and content and operational review. [Game expansion](GAME_EXPANSION.md)
+- **RYE-504 · P1 · Explore the RYEVO flagship concept.** Complete separate research, rules design, a prototype, and playtests before approving implementation. [Ryevo Originals](RYEVO_ORIGINALS.md)

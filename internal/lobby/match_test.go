@@ -33,6 +33,11 @@ type matchRoom struct {
 
 func setupMatchRoom(t *testing.T, games *game.Registry, key, hostMode string) (*matchRoom, matchGuest) {
 	t.Helper()
+	return newMatchRoom(t, games, CreateOptions{GameKey: key, HostMode: hostMode})
+}
+
+func newMatchRoom(t *testing.T, games *game.Registry, options CreateOptions) (*matchRoom, matchGuest) {
+	t.Helper()
 	h := &matchRoom{t: t, registry: NewRegistry(Options{
 		Games: games, Countdown: time.Second, Grace: 5 * time.Second, Idle: time.Minute,
 	})}
@@ -43,7 +48,7 @@ func setupMatchRoom(t *testing.T, games *game.Registry, key, hostMode string) (*
 		}
 	}()
 	host := matchGuest{who: identity("Host"), peer: NewPeer()}
-	admission, created, err := h.registry.Create(t.Context(), host.who, "create", CreateOptions{GameKey: key, HostMode: hostMode})
+	admission, created, err := h.registry.Create(t.Context(), host.who, "create", options)
 	if err != nil || !created {
 		t.Fatalf("create game room: %v", err)
 	}

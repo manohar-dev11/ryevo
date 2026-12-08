@@ -11,7 +11,9 @@ test('discovery, preferences and native dialogs reflow in both themes', async ({
     };
   });
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Play Tic-Tac-Toe', exact: true })).toBeEnabled();
+  await expect(
+    page.getByRole('button', { name: 'Play Online: Tic-Tac-Toe', exact: true }),
+  ).toBeEnabled();
   const allWidths = [320, 360, 390, 768, 1024, 1440, 1920];
   for (const theme of ['dark', 'light']) {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);

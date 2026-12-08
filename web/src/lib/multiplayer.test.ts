@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createRoom, decodeFrame, newerSnapshot, reconnectDelay } from './multiplayer';
+import {
+  createRoom,
+  decodeFrame,
+  newerSnapshot,
+  readyToStart,
+  reconnectDelay,
+} from './multiplayer';
 import { secondsRemaining } from './match';
 
 const snapshot = {
@@ -84,16 +90,60 @@ describe('lobby transport state', () => {
     expect(secondsRemaining(deadline, sample, 12500)).toBe(0);
   });
 
+  it('decodes a computer seat and enables a connected solo host without a ready command', () => {
+    const computer = { name: 'Atlas', difficulty: 'expert', delayMs: 450 };
+    const members = [
+      { ...snapshot.room.members[0], role: 'player' },
+      { id: 'bot-a', name: 'Atlas', role: 'player', presence: 'connected', ready: true, computer },
+    ];
+    const frame = { ...snapshot, room: { ...snapshot.room, practice: true, members } };
+    const decoded = decodeFrame(JSON.stringify(frame));
+    if (decoded?.type !== 'room.snapshot') throw new Error('practice snapshot failed to decode');
+    const game = {
+      key: 'tic-tac-toe',
+      name: 'Tic-Tac-Toe',
+      minPlayers: 2,
+      maxPlayers: 2,
+      playable: true,
+    };
+    expect(decoded.room.members[1].computer).toEqual(computer);
+    expect(readyToStart(decoded.room, game)).toBe(true);
+    expect(readyToStart({ ...decoded.room, practice: false }, game)).toBe(false);
+    for (const bad of [
+      { ...computer, delayMs: 20 },
+      { ...computer, difficulty: 'unknown' },
+      null,
+    ]) {
+      expect(
+        decodeFrame(
+          JSON.stringify({
+            ...frame,
+            room: { ...frame.room, members: [members[0], { ...members[1], computer: bad }] },
+          }),
+        ),
+      ).toBeUndefined();
+    }
+  });
+
   it('sends the same-origin guest cookie policy and an idempotency key on room creation', async () => {
-    const fetch = vi.fn().mockResolvedValue(Response.json({ roomId: 'room-a' }));
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation(() => Promise.resolve(Response.json({ roomId: 'room-a' })));
     vi.stubGlobal('fetch', fetch);
     try {
       await createRoom('tic-tac-toe', 'spectator', 'retry-key');
       const [url, init] = fetch.mock.calls[0];
       expect(url).toBe('/api/v1/rooms');
-      expect(init.credentials).toBe('same-origin');
-      expect(init.headers.get('Idempotency-Key')).toBe('retry-key');
-      expect(JSON.parse(init.body).hostMode).toBe('spectate');
+      expect(init?.credentials).toBe('same-origin');
+      expect(new Headers(init?.headers).get('Idempotency-Key')).toBe('retry-key');
+      expect(JSON.parse(String(init?.body)).hostMode).toBe('spectate');
+      const practice = { difficulty: 'medium', delayMs: 450 } as const;
+      await createRoom('tic-tac-toe', 'player', 'practice-key', undefined, practice);
+      expect(JSON.parse(String(fetch.mock.calls[1][1]?.body))).toEqual({
+        gameKey: 'tic-tac-toe',
+        hostMode: 'play',
+        practice,
+      });
     } finally {
       vi.unstubAllGlobals();
     }

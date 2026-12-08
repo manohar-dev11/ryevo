@@ -23,6 +23,7 @@ type MatchSetup struct {
 	Settings   json.RawMessage
 	Players    []Participant
 	Rematch    bool
+	Practice   bool
 }
 
 type TimerView struct {
@@ -57,7 +58,8 @@ type Match struct {
 	players            []Participant
 	nextAction         []uint64
 	result             *Result
-	rematch            bool
+	rematch, practice  bool
+	seed               uint64
 }
 
 func NewMatch(game *Registration, setup MatchSetup) (*Match, error) {
@@ -75,13 +77,16 @@ func NewMatch(game *Registration, setup MatchSetup) (*Match, error) {
 		if player.MemberID == "" || !player.Connected || player.Forfeited || seen[player.MemberID] {
 			return nil, ErrInput
 		}
+		if player.Computer && len(game.definition.ComputerDifficulties) == 0 {
+			return nil, ErrInput
+		}
 		seen[player.MemberID] = true
 		next[i] = 1
 	}
 	now := setup.Now.UTC()
 	return &Match{
 		id: setup.ID, roomID: setup.RoomID, game: game, settings: settings,
-		players: slices.Clone(setup.Players), nextAction: next, rematch: setup.Rematch,
+		players: slices.Clone(setup.Players), nextAction: next, rematch: setup.Rematch, practice: setup.Practice,
 		startedAt: now, phase: Starting, sequence: 1,
 		window: Window{Kind: Countdown, Deadline: now.Add(setup.Countdown)},
 	}, nil
@@ -142,10 +147,11 @@ func (m *Match) Tick(now time.Time) {
 
 func (m *Match) begin(now time.Time) {
 	m.windowID++
-	var seed [8]byte
+	var seed [16]byte
 	_, _ = rand.Read(seed[:])
+	m.seed = binary.LittleEndian.Uint64(seed[8:])
 	state, opening, duration, err := m.game.start(Setup{
-		Context: m.context(now), Seed: binary.LittleEndian.Uint64(seed[:]), Rematch: m.rematch,
+		Context: m.context(now), Seed: binary.LittleEndian.Uint64(seed[:8]), Rematch: m.rematch,
 	}, m.settings)
 	m.settings = nil
 	m.state = state

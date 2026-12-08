@@ -9,6 +9,7 @@
     | 'plus'
     | 'up'
     | 'people'
+    | 'robot'
     | 'refresh'
     | 'tic'
     | 'discs'
@@ -58,6 +59,10 @@
     <circle cx="9" cy="8" r="3" /><path
       d="M3.5 20v-2.2a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4V20M16 5a3 3 0 0 1 0 6m1 3a4 4 0 0 1 3.5 4v2"
     />
+  {:else if name === 'robot'}
+    <rect x="4" y="7" width="16" height="13" rx="3" />
+    <path d="M12 4v3m-1-3h2M2 12v3m20-3v3M9 16h6" />
+    <path stroke-width="2.4" d="M9 12h.01m6 0h.01" />
   {:else if name === 'refresh'}
     <path d="M19.5 10a7.8 7.8 0 1 0-.7 6.8M19.5 5v5h-5" />
   {:else if name === 'tic'}

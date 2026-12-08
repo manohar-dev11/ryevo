@@ -34,6 +34,12 @@ A live broadcast can reuse the immutable public match projection for viewers wit
 
 The host's lobby roster command verifies each listed member and both role caps before changing any seats. A spectating host remains outside the player list. Trivia keeps its bank in the Go module and sends only one released question. Prior to reveal the server sends aggregate lock counts and public standings from completed rounds, with the recipient's own choice available to that seat. At reveal it sends the correct choice and round points. The server derives the bonus from its own processing time and accepts only an answer index in a Trivia action.
 
+### Computer seat and practice boundaries
+
+The owner assigns each computer an opaque member ID in an internal membership namespace. Attaching and acting over WebSocket still requires a current human guest session and its current peer. Computer management requires the current human host in the lobby. Host transfer, standard removal, and roster changes validate computer members explicitly. Practice uses the enrolled guest's existing cookie and has no invitation code or token.
+
+Strategies see only the copied view and typed legal actions supplied by their adapter. The Trivia adapter samples one answer index inside the owner and gives the strategy only that proposal. The bank, future questions, correct-answer metadata, private locks, and per-seat guesses stay inside the game state. The owner validates the returned move, including fallback, against the current action window. Engine generations and worker state remain internal.
+
 ## Rate limiting and abuse
 
 Each room allows 16 members and the guest store allows 8,192 active sessions. Each guest may create six rooms and attempt 12 joins per minute, subject to per-address and global quotas. Development allows up to 128 rooms, 512 socket handlers, and 20 application messages per second on a socket.
@@ -43,6 +49,8 @@ Production limits the process to 16 rooms and 64 socket handlers and each socket
 Game configuration uses at most 2 KiB, a game action at most 4 KiB, and a projected game view at most 48 KiB within a full snapshot. Each member retains up to 128 accepted receipts. The owner uses one deadline timer and a coalesced wake channel. [Architecture](ARCHITECTURE.md#ownership-and-concurrency)
 
 Room hosts can remove a member or close their room. A removed guest session cannot redeem the same invitation again while that room exists. Removal is scoped to the anonymous session. Admission locks and platform moderation remain future decisions. Report security findings through the [repository reporting policy](../SECURITY.md).
+
+Computer additions have a fixed per-room quota of 12 successful adds per minute. Solo rooms use the existing REST create quotas and production room cap. Each computer uses a player seat and one bounded pending decision. The global two-worker pool and 32-job queue cap concurrent computation, while per-strategy deadlines and node budgets constrain each search. Production reserves 60 ms per second across all plans whose time limit exceeds 8 ms. Depleting that allowance falls back to a legal action and leaves time available for room commands. Pending work is canceled when all human sockets detach. [Performance report](PERFORMANCE_REPORT.md#phase-55-computer-players)
 
 ## Data handling and launch gates
 
