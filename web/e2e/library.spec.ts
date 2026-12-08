@@ -180,14 +180,14 @@ test('six guests play the production library with a spectating host in one room'
     }
     if (evidence) {
       await expect(
-        host.getByRole('button', { name: 'Play Tic-Tac-Toe', exact: true }),
+        host.getByRole('button', { name: 'Play Online: Tic-Tac-Toe', exact: true }),
       ).toBeEnabled();
       await host.screenshot({
         path: info.outputPath('polish-dashboard.png'),
         animations: 'disabled',
       });
     }
-    await host.getByRole('button', { name: 'Play Tic-Tac-Toe', exact: true }).click();
+    await host.getByRole('button', { name: 'Play Online: Tic-Tac-Toe', exact: true }).click();
     const create = host.getByRole('dialog');
     await expect(create.getByRole('combobox', { name: 'Game', exact: true })).toHaveValue(
       'tic-tac-toe',
@@ -455,7 +455,7 @@ test('a playing host completes a board game and starts a fresh rematch', async (
     await expect(host.getByRole('dialog', { name: 'Four in a Row' })).toBeVisible();
     await host.keyboard.press('Escape');
     await expect(host.getByRole('dialog')).toHaveCount(0);
-    await host.getByRole('button', { name: 'Play Four in a Row', exact: true }).click();
+    await host.getByRole('button', { name: 'Play Online: Four in a Row', exact: true }).click();
     const dialog = host.getByRole('dialog');
     await enroll(dialog, 'Bea', https);
     await dialog.getByRole('button', { name: 'Create room', exact: true }).click();

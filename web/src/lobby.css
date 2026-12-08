@@ -316,6 +316,18 @@
   font-weight: 640;
 }
 
+.computer-badge,
+.practice-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+}
+
+.room-heading .practice-label {
+  color: var(--accent);
+}
+
 .room-tag {
   font-size: 0.75rem;
   margin-inline-start: 6px;

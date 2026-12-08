@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { GameViewProps } from './registry';
+  import Icon from '../components/Icon.svelte';
   import { parseBoard } from './boardView';
 
   let { gameKey, projection, players, viewerId, canAct, submit, playSound }: GameViewProps =
@@ -48,6 +49,11 @@
         Turn paused while a player reconnects
       {:else if current?.memberId === viewerId}
         Your turn
+      {:else if current?.computer}
+        <span class="computer-badge">
+          <Icon name="robot" size={17} />
+          {current.name} is thinking…
+        </span>
       {:else}
         {current?.name ?? 'Player'} to move
       {/if}
@@ -59,7 +65,12 @@
         <span class="board-player-mark" data-mark={i + 1} aria-label={mark(i + 1)}>
           {gravity ? (i === 0 ? '◇' : '●') : i === 0 ? 'X' : 'O'}
         </span>
-        <span><strong>{player.name}</strong>{player.memberId === viewerId ? ' · You' : ''}</span>
+        <span>
+          <strong>{player.name}</strong>{player.memberId === viewerId ? ' · You' : ''}
+          {#if player.computer}<span class="computer-badge">
+              <Icon name="robot" size={14} /> Computer
+            </span>{/if}
+        </span>
         <strong aria-label={`${board.wins[i]} rounds won`}>{board.wins[i]}</strong>
       </li>
     {/each}

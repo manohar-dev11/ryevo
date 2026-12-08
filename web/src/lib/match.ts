@@ -8,6 +8,7 @@ export interface MatchPlayer {
   name: string;
   connected: boolean;
   forfeited: boolean;
+  computer?: boolean;
 }
 
 export interface MatchTimer {
@@ -22,6 +23,7 @@ export interface Standing {
   rank: number;
   team?: number;
   forfeited?: boolean;
+  computer?: boolean;
 }
 
 interface TeamStanding {
@@ -49,6 +51,7 @@ export interface MatchResult {
     | 'engine_error';
   startedAt: string;
   endedAt: string;
+  practice?: boolean;
 }
 
 export interface MatchSnapshot {
@@ -98,7 +101,8 @@ function player(value: unknown): value is MatchPlayer {
     typeof p?.memberId === 'string' &&
     typeof p.name === 'string' &&
     typeof p.connected === 'boolean' &&
-    typeof p.forfeited === 'boolean'
+    typeof p.forfeited === 'boolean' &&
+    (p.computer === undefined || typeof p.computer === 'boolean')
   );
 }
 
@@ -110,7 +114,8 @@ export function standing(value: unknown): value is Standing {
     integer(p.score) &&
     integer(p.rank, 0) &&
     (p.team === undefined || integer(p.team, 1)) &&
-    (p.forfeited === undefined || typeof p.forfeited === 'boolean')
+    (p.forfeited === undefined || typeof p.forfeited === 'boolean') &&
+    (p.computer === undefined || typeof p.computer === 'boolean')
   );
 }
 
@@ -148,7 +153,8 @@ function result(
       r.reason !== 'all_players_left' &&
       r.reason !== 'engine_error') ||
     !instant(r.startedAt) ||
-    !instant(r.endedAt)
+    !instant(r.endedAt) ||
+    (r.practice !== undefined && typeof r.practice !== 'boolean')
   )
     return undefined;
   return {
@@ -163,6 +169,7 @@ function result(
     reason: r.reason,
     startedAt: r.startedAt,
     endedAt: r.endedAt,
+    ...(r.practice !== undefined ? { practice: r.practice } : {}),
   };
 }
 

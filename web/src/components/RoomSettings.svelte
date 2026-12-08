@@ -7,6 +7,7 @@
     games,
     members,
     hostId,
+    practice,
     disabled,
     onSave,
   }: {
@@ -14,6 +15,7 @@
     games: GameOption[];
     members: RoomMember[];
     hostId: string;
+    practice: boolean;
     disabled: boolean;
     onSave: (value: Settings & { playerIds: string[] }) => void;
   } = $props();
@@ -33,6 +35,11 @@
     JSON.stringify(members.filter((member) => member.role === 'player').map((member) => member.id)),
   );
   let playerIds = $derived(JSON.parse(savedPlayers) as string[]);
+  let computers = $derived(members.flatMap((member) => (member.computer ? [member.computer] : [])));
+  let fixedSeats = $derived(
+    computers.length +
+      Number(members.some((member) => member.id === hostId && member.role === 'player')),
+  );
   let watching = $derived(members.length - playerIds.length);
   let narrowQuiz = $derived(
     gameKey === 'trivia' && !!gameValues.category && !!gameValues.difficulty,
@@ -55,6 +62,13 @@
       ),
     );
   });
+
+  function supportsRoster(game: GameOption) {
+    return (
+      game.maxPlayers >= fixedSeats &&
+      computers.every((computer) => game.computerDifficulties?.includes(computer.difficulty))
+    );
+  }
   $effect(() => {
     if (narrowQuiz && (gameValues.questionCount ?? 5) > 5) gameValues.questionCount = 5;
   });
@@ -66,11 +80,13 @@
     const max = game?.maxPlayers ?? maxGamePlayers;
     playerLimit = Math.min(Math.max(playerLimit ?? max, game?.minPlayers ?? 1), max);
     if (playerIds.length > playerLimit) {
-      const host = playerIds.includes(hostId) ? [hostId] : [];
+      const fixed = members
+        .filter((member) => member.computer || (member.id === hostId && playerIds.includes(hostId)))
+        .map((member) => member.id);
       playerIds = [
-        ...host,
+        ...fixed,
         ...members
-          .filter((member) => member.id !== hostId && playerIds.includes(member.id))
+          .filter((member) => !fixed.includes(member.id) && playerIds.includes(member.id))
           .map((member) => member.id),
       ].slice(0, playerLimit);
     }
@@ -111,33 +127,38 @@
 
 <form class="room-form" onsubmit={save}>
   <fieldset {disabled}>
-    <label>
-      Game selection
-      <select value={gameKey} onchange={changeGame}>
-        <option value="">Choose later</option>
-        {#each games as game (game.key)}<option value={game.key}>{game.name}</option>{/each}
-      </select>
-    </label>
-    <div class="room-limits">
-      <label>
-        Player limit <input
-          type="number"
-          bind:value={playerLimit}
-          min={minPlayers}
-          max={maxPlayers}
-          required
-        />
+    {#if !practice}<label>
+        Game selection
+        <select value={gameKey} onchange={changeGame}>
+          <option value="">Choose later</option>
+          {#each games as game (game.key)}<option value={game.key} disabled={!supportsRoster(game)}>
+              {game.name}
+            </option>{/each}
+        </select>
       </label>
-      <label>
-        Spectator limit <input
-          type="number"
-          bind:value={spectatorLimit}
-          min="1"
-          max={roomCapacity - (playerLimit ?? 2)}
-          required
-        />
-      </label>
-    </div>
+      {#if computers.length && games.some((game) => !supportsRoster(game))}
+        <p>Remove computer players to choose a game that cannot seat them.</p>
+      {/if}
+      <div class="room-limits">
+        <label>
+          Player limit <input
+            type="number"
+            bind:value={playerLimit}
+            min={Math.max(minPlayers, fixedSeats)}
+            max={maxPlayers}
+            required
+          />
+        </label>
+        <label>
+          Spectator limit <input
+            type="number"
+            bind:value={spectatorLimit}
+            min="1"
+            max={roomCapacity - (playerLimit ?? 2)}
+            required
+          />
+        </label>
+      </div>{/if}
     {#each selected?.options ?? [] as option (option.key)}
       <label>
         {option.label}
@@ -167,23 +188,26 @@
     {#if narrowQuiz}
       <p>Five questions are available for a single category and difficulty.</p>
     {/if}
-    <fieldset class="seat-selection">
-      <legend>Players for the next match</legend>
-      {#each members as member (member.id)}
-        <label>
-          <input
-            type="checkbox"
-            checked={playerIds.includes(member.id)}
-            disabled={member.id === hostId ||
-              (!playerIds.includes(member.id) && playerIds.length >= (playerLimit ?? 0))}
-            onchange={(event) => togglePlayer(member.id, event.currentTarget.checked)}
-          />
-          {member.name}{member.id === hostId ? ' (host)' : ''}
-        </label>
-      {/each}
-      <p>{playerIds.length} playing · {watching} watching</p>
-      {#if !fits}<p>Choose a roster that fits both seat limits.</p>{/if}
-    </fieldset>
-    <button class="room-button primary" type="submit" disabled={!fits}>Save room settings</button>
+    {#if !practice}<fieldset class="seat-selection">
+        <legend>Players for the next match</legend>
+        {#each members as member (member.id)}
+          <label>
+            <input
+              type="checkbox"
+              checked={playerIds.includes(member.id)}
+              disabled={member.id === hostId ||
+                !!member.computer ||
+                (!playerIds.includes(member.id) && playerIds.length >= (playerLimit ?? 0))}
+              onchange={(event) => togglePlayer(member.id, event.currentTarget.checked)}
+            />
+            {member.name}{member.id === hostId ? ' (host)' : member.computer ? ' (computer)' : ''}
+          </label>
+        {/each}
+        <p>{playerIds.length} playing · {watching} watching</p>
+        {#if !fits}<p>Choose a roster that fits both seat limits.</p>{/if}
+      </fieldset>{/if}
+    <button class="room-button primary" type="submit" disabled={!fits}>
+      {practice ? 'Save practice settings' : 'Save room settings'}
+    </button>
   </fieldset>
 </form>

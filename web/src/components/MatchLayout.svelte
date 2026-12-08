@@ -18,6 +18,7 @@
     gameOptions,
     canRematch,
     canSpectate,
+    practice,
     playSound,
     send,
   }: {
@@ -31,6 +32,7 @@
     gameOptions?: Record<string, unknown>;
     canRematch: boolean;
     canSpectate: boolean;
+    practice: boolean;
     playSound: (cue: Cue) => void;
     send: (type: string, payload?: object) => void;
   } = $props();
@@ -136,7 +138,7 @@
   {#if phase === 'results'}
     {#if viewer.role === 'player' || isHost}
       <div class="room-actions-bar">
-        {#if viewer.role === 'player'}
+        {#if viewer.role === 'player' && !practice}
           <button
             class="room-button primary"
             type="button"

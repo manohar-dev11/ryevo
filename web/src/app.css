@@ -381,6 +381,7 @@ button:disabled {
   font-weight: 650;
 }
 
+.computer-unavailable,
 .card-description,
 .player-count {
   color: var(--muted);
