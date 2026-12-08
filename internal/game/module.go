@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"slices"
 	"time"
+
+	"ryevo/internal/bot"
 )
 
 const (
@@ -42,13 +44,14 @@ type IntegerChoice struct {
 }
 
 type Definition struct {
-	Key                   string          `json:"key"`
-	Name                  string          `json:"name"`
-	MinPlayers            int             `json:"minPlayers"`
-	MaxPlayers            int             `json:"maxPlayers"`
-	ViewVersion           int             `json:"viewVersion,omitempty"`
-	Options               []IntegerOption `json:"options,omitempty"`
-	AllowActiveSpectating bool            `json:"-"`
+	Key                   string           `json:"key"`
+	Name                  string           `json:"name"`
+	MinPlayers            int              `json:"minPlayers"`
+	MaxPlayers            int              `json:"maxPlayers"`
+	ViewVersion           int              `json:"viewVersion,omitempty"`
+	Options               []IntegerOption  `json:"options,omitempty"`
+	ComputerDifficulties  []bot.Difficulty `json:"computerDifficulties,omitempty"`
+	AllowActiveSpectating bool             `json:"-"`
 }
 
 type Participant struct {
@@ -56,6 +59,7 @@ type Participant struct {
 	Name      string `json:"name"`
 	Connected bool   `json:"connected"`
 	Forfeited bool   `json:"forfeited"`
+	Computer  bool   `json:"computer,omitempty"`
 }
 
 // Context is a point-in-time copy. Member IDs are stable for the life of a match.
@@ -141,8 +145,16 @@ type Registration struct {
 }
 
 func Register[C, S, A, P, V any](module Module[C, S, A, P, V]) Registration {
+	return register(module, nil, nil)
+}
+
+func register[C, S, A, P, V any](module Module[C, S, A, P, V], difficulties []bot.Difficulty,
+	planner func(C) computerPlanner[S],
+) Registration {
+	definition := module.Definition()
+	definition.ComputerDifficulties = slices.Clone(difficulties)
 	return Registration{
-		definition: module.Definition(),
+		definition: definition,
 		configure: func(raw json.RawMessage) (json.RawMessage, error) {
 			var input C
 			if len(raw) != 0 && decodeObject(raw, MaxSettingsBytes, &input) != nil {
@@ -163,7 +175,11 @@ func Register[C, S, A, P, V any](module Module[C, S, A, P, V]) Registration {
 			if err != nil {
 				return nil, Window{}, 0, err
 			}
-			return &instance[C, S, A, P, V]{module: module, state: opening.State}, opening.Window, opening.Duration, nil
+			instance := &instance[C, S, A, P, V]{module: module, state: opening.State}
+			if planner != nil {
+				instance.computer = planner(config)
+			}
+			return instance, opening.Window, opening.Duration, nil
 		},
 	}
 }
@@ -184,6 +200,13 @@ func NewRegistry(entries ...Registration) (*Registry, error) {
 			d.MinPlayers < 1 || d.MaxPlayers < d.MinPlayers || d.MaxPlayers > MaxPlayers || d.ViewVersion < 1 ||
 			len(d.Options) > 8 || registry.entries[d.Key] != nil {
 			return nil, errors.New("invalid or duplicate game registration")
+		}
+		var levels []bot.Difficulty
+		for _, difficulty := range d.ComputerDifficulties {
+			if !difficulty.Valid() || slices.Contains(levels, difficulty) {
+				return nil, errors.New("invalid computer difficulty")
+			}
+			levels = append(levels, difficulty)
 		}
 		defaults, err := entry.Settings(nil)
 		if err != nil {
@@ -240,6 +263,7 @@ func (r *Registry) Definitions() []Definition {
 func (r *Registration) Definition() Definition {
 	value := r.definition
 	value.Options = cloneOptions(value.Options)
+	value.ComputerDifficulties = slices.Clone(value.ComputerDifficulties)
 	return value
 }
 
@@ -306,11 +330,13 @@ type running interface {
 	view(Context, *Participant) (json.RawMessage, error)
 	results() Scores
 	cleanup()
+	prepareComputer(Context, Participant, bot.Difficulty, uint64) (bot.Plan, bool)
 }
 
 type instance[C, S, A, P, V any] struct {
-	module Module[C, S, A, P, V]
-	state  S
+	module   Module[C, S, A, P, V]
+	state    S
+	computer computerPlanner[S]
 }
 
 func (i *instance[C, S, A, P, V]) act(ctx Context, player Participant, raw json.RawMessage) (transition, error) {

@@ -131,16 +131,23 @@ func (r Rules) position(s *state, action Action) int {
 		if action.Cell == nil || action.Column != nil || *action.Cell < 0 || *action.Cell >= r.rows*r.columns {
 			return -1
 		}
-		if s.board[*action.Cell] == 0 {
-			return *action.Cell
-		}
-		return -1
+		return r.landing(&s.board, *action.Cell)
 	}
 	if action.Column == nil || action.Cell != nil || *action.Column < 0 || *action.Column >= r.columns {
 		return -1
 	}
+	return r.landing(&s.board, *action.Column)
+}
+
+func (r Rules) landing(board *[42]int, move int) int {
+	if !r.gravity {
+		if board[move] == 0 {
+			return move
+		}
+		return -1
+	}
 	for row := r.rows - 1; row >= 0; row-- {
-		if cell := row*r.columns + *action.Column; s.board[cell] == 0 {
+		if cell := row*r.columns + move; board[cell] == 0 {
 			return cell
 		}
 	}
@@ -172,30 +179,39 @@ func (r Rules) ApplyAction(ctx game.Context, s *state, _ game.Participant, actio
 }
 
 // Check only lines that cross the newly placed mark.
+var axes = [...]struct{ row, column int }{{0, 1}, {1, 0}, {1, 1}, {1, -1}}
+
 func (r Rules) winningCells(s *state, cell int) []int {
-	row, column := cell/r.columns, cell%r.columns
-	mark := s.board[cell]
 	var winning []int
-	for _, axis := range [4][2]int{{0, 1}, {1, 0}, {1, 1}, {1, -1}} {
-		line := []int{cell}
-		for _, direction := range [2]int{-1, 1} {
-			dr, dc := axis[0]*direction, axis[1]*direction
-			for y, x := row+dr, column+dc; y >= 0 && y < r.rows && x >= 0 && x < r.columns; y, x = y+dr, x+dc {
-				position := y*r.columns + x
-				if s.board[position] != mark {
-					break
-				}
-				line = append(line, position)
-			}
-		}
-		if len(line) >= r.chain {
+	for _, axis := range axes {
+		back := r.ray(&s.board, cell, -axis.row, -axis.column)
+		ahead := r.ray(&s.board, cell, axis.row, axis.column)
+		if back+ahead+1 >= r.chain {
 			if len(winning) == 0 {
 				winning = append(winning, cell)
 			}
-			winning = append(winning, line[1:]...)
+			step := axis.row*r.columns + axis.column
+			for i := 1; i <= back; i++ {
+				winning = append(winning, cell-i*step)
+			}
+			for i := 1; i <= ahead; i++ {
+				winning = append(winning, cell+i*step)
+			}
 		}
 	}
 	return winning
+}
+
+func (r Rules) ray(board *[42]int, cell, dr, dc int) int {
+	row, column := cell/r.columns, cell%r.columns
+	length := 0
+	for y, x := row+dr, column+dc; y >= 0 && y < r.rows && x >= 0 && x < r.columns; y, x = y+dr, x+dc {
+		if board[y*r.columns+x] != board[cell] {
+			break
+		}
+		length++
+	}
+	return length
 }
 
 func (s *state) endRound(ctx game.Context, winner int, reason string) game.Step[*state] {

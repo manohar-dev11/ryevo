@@ -46,6 +46,7 @@ type Standing struct {
 	Rank      int    `json:"rank"`
 	Team      int    `json:"team,omitempty"`
 	Forfeited bool   `json:"forfeited,omitempty"`
+	Computer  bool   `json:"computer,omitempty"`
 }
 
 type TeamStanding struct {
@@ -66,13 +67,14 @@ type Result struct {
 	Reason       Reason         `json:"reason"`
 	StartedAt    time.Time      `json:"startedAt"`
 	EndedAt      time.Time      `json:"endedAt"`
+	Practice     bool           `json:"practice,omitempty"`
 }
 
 func (m *Match) buildResult(now time.Time, end Finish) *Result {
 	result := &Result{
 		MatchID: m.id, RoomID: m.roomID, GameID: m.game.definition.Key,
 		Participants: standings(m.players), Winners: []string{},
-		Outcome: end.Outcome, Reason: end.Reason, StartedAt: m.startedAt, EndedAt: now,
+		Outcome: end.Outcome, Reason: end.Reason, StartedAt: m.startedAt, EndedAt: now, Practice: m.practice,
 	}
 	if validFinish(end) && end.Outcome == Abandoned {
 		return result
@@ -86,7 +88,7 @@ func (m *Match) buildResult(now time.Time, end Finish) *Result {
 func standings(players []Participant) []Standing {
 	result := make([]Standing, 0, len(players))
 	for _, p := range players {
-		result = append(result, Standing{MemberID: p.MemberID, Name: p.Name, Forfeited: p.Forfeited})
+		result = append(result, Standing{MemberID: p.MemberID, Name: p.Name, Forfeited: p.Forfeited, Computer: p.Computer})
 	}
 	return result
 }
