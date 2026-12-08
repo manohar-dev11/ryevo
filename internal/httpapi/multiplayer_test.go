@@ -123,6 +123,9 @@ func readFrame(t *testing.T, conn *websocket.Conn, kind string) lobby.Frame {
 		if frame.Type == kind {
 			return frame
 		}
+		if kind == "command.accepted" && frame.Type == "error" {
+			t.Fatalf("command %q was rejected: %v", frame.RequestID, frame.Error)
+		}
 	}
 }
 
