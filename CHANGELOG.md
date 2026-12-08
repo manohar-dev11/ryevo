@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased · Phase 5 · Product polish and reliability
+
+- Refined the navigation, game discovery, private room controls, and invitation copy feedback. Added original SVG brand and catalog artwork, role-aware game cues, countdown progress, and global sound and volume preferences.
+- Improved dialog focus, small-screen layout, and keyboard and touch controls. Distinguish offline, resynchronizing, and expired sessions and check state when an action is unconfirmed.
+- Deferred the lobby bundle, reused one game catalog fetch per page load, and shared the public match projection within a broadcast. Added reproducible local load and browser evidence.
+- Documented the Phase 5.5 catalog, computer-player interfaces, and free PostgreSQL expiration options.
+
 ## Unreleased · Phase 4 · Production multiplayer games
 
 - Registered Tic-Tac-Toe and Four in a Row with configurable turns, best-of series, winning highlights, and disconnect recovery.

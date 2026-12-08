@@ -25,7 +25,20 @@ Versions, ordering, and pilot release gates are proposed. Phase 0 creates the de
 - **M4 — Register the production games.** Tic-Tac-Toe (RYE-110), Four in a Row (RYE-201), and Multiplayer Trivia (RYE-202) run on the shared engine with lazy views. The Phase 4 browser suite completes all three games in one room with changing seats and a spectating host. [Gameplay](GAMEPLAY.md)
 - **M5 — Validate release readiness.** Complete the reference-device and browser matrix, approved accessibility and Trivia timing review, release name review, pilot-scale load testing, and operational rehearsals. The Phase 4 suites cover desktop and mobile Chromium, authorization, PostgreSQL guest storage, and Docker smoke. Pilot gates remain in the PRD.
 
-## Phase 5 · Invitation pilot · Target v0.9.0-beta, then v1.0.0
+## Phase 4.5 · Render private alpha
+
+- The owner deployed and manually verified multiplayer on Render Free. `feature/render-private-alpha` is the live branch. PostgreSQL persists guest records, and the web process owns rooms and matches. [Runbook](RENDER_ALPHA.md)
+
+## Phase 5 · Product polish, performance, and reliability
+
+- Refine the responsive UI, discovery, lobby and three playable games. Verify authorization, reconnection, delivery and cleanup. Measure the built bundle, local gameplay latency, and resource use before and after changes. [Verification](TESTING_STRATEGY.md) · [Performance report](PERFORMANCE_REPORT.md)
+- Record the database expiration plan and preserve free deployment compatibility. Prepare proposals for the next game and the computer-player boundary on an isolated branch.
+
+## Phase 5.5 · Game expansion
+
+- Start with SOS. Grow to 12 playable games as each new module passes rules, authorization, responsiveness, accessibility, and operations checks. Prototype bounded computer-player decisions once authorized. [Game expansion](GAME_EXPANSION.md) · [Computer-player proposal](BOT_ENGINE.md)
+
+## Invitation pilot · Target v0.9.0-beta, then v1.0.0
 
 - Confirm pilot cohort and privacy, accessibility and hosting decisions. Activate the private reporting route and operational response, and set budgets and alert owners. Demonstrate healthy reconnect, single-owner deployments, and isolated PostgreSQL restore. Run a small measured pilot with the approved product and availability scorecard.
 - Promote to v1.0.0 after the PRD definition of done, pilot findings, and the approval to expand. The production service remains a single active application unless evidence supports an approved distributed design.

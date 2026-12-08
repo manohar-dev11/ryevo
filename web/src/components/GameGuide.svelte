@@ -5,7 +5,14 @@
 
   let { game, close }: { game: Game; close: () => void } = $props();
   let dialog: HTMLDialogElement;
-  onMount(() => dialog.showModal());
+  onMount(() => {
+    const previousFocus = document.activeElement;
+    dialog.showModal();
+    return () => {
+      dialog.close();
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
+    };
+  });
 </script>
 
 <dialog

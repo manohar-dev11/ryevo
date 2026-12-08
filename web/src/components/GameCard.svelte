@@ -19,11 +19,11 @@
 
 <article class="game-card">
   <div class="card-visual" data-game={game.id}>
-    <img src={game.artwork} alt="" width="800" height="450" decoding="async" loading="lazy" />
+    <img src={game.artwork} alt="" width="360" height="176" decoding="async" loading="lazy" />
   </div>
   <div class="card-content">
     <p class="card-category"><Icon name={game.icon} size={16} /> {game.category}</p>
-    <h4>{game.title}</h4>
+    <h3>{game.title}</h3>
     <p class="card-description">{game.description}</p>
     <span class="player-count"><Icon name="people" size={16} /> {game.players}</span>
     <div class="card-actions">
@@ -34,7 +34,7 @@
         aria-label={`Play ${game.title}`}
         onclick={play}
       >
-        {upcoming ? 'Coming soon' : 'Play'}
+        {upcoming ? 'Unavailable' : 'Play'}
       </button>
       <button
         class="room-button"

@@ -9,11 +9,20 @@
     players.some((player) => player.memberId === viewerId && !player.forfeited),
   );
   let lastStage: string | undefined;
+  let lastChoice: number | undefined;
   const letters = ['A', 'B', 'C', 'D'];
 
   $effect(() => {
     if (lastStage === 'answering' && quiz?.stage === 'reveal') playSound('reveal');
+    else if (
+      lastStage === 'answering' &&
+      quiz?.stage === 'answering' &&
+      lastChoice === undefined &&
+      quiz.ownChoice !== undefined
+    )
+      playSound('move');
     lastStage = quiz?.stage;
+    lastChoice = quiz?.ownChoice;
   });
 </script>
 
@@ -39,11 +48,18 @@
             <span class="choice-letter">{letters[i]}</span> <span>{choice}</span>
           </button>
         {:else}
-          <div class="quiz-answer" class:correct={quiz.stage === 'reveal' && quiz.correct === i}>
+          <div
+            class="quiz-answer"
+            class:correct={quiz.stage === 'reveal' && quiz.correct === i}
+            class:incorrect={quiz.stage === 'reveal' && quiz.ownChoice === i && quiz.correct !== i}
+          >
             <span class="choice-letter">{letters[i]}</span> <span>{choice}</span>
             {#if quiz.stage === 'reveal' && quiz.correct === i}<strong class="answer-mark">
-                Correct
-              </strong>{/if}
+                {quiz.ownChoice === i ? 'Your answer · Correct' : 'Correct'}
+              </strong>
+            {:else if quiz.stage === 'reveal' && quiz.ownChoice === i}
+              <strong class="answer-mark">Your answer · Incorrect</strong>
+            {/if}
           </div>
         {/if}
       {/each}

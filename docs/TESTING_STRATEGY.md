@@ -22,6 +22,13 @@ Run the benchmark with `go test -run '^$' -bench '^BenchmarkActionAndProjections
 - The alpha browser run uses the same game suite against the built bundle served by Go through a loopback HTTPS proxy. It covers gated enrollment, secure cookies, HTTPS invitations, WSS, and probes. Run `npm.cmd run build` followed by `npm.cmd run test:alpha` from `web`.
 - The container job verifies the non-root image and dashboard preview, then starts the same image with an assigned Render port, PostgreSQL, a read-only root filesystem, and alpha enrollment. It tests the healthcheck, guest admission and recovery after restart, origin denial, and public invitation generation. [Live Render checks](RENDER_ALPHA.md#verify-before-sharing-invitations)
 
+## Phase 5 polish and performance
+
+- The Chromium suite checks discovery reflow at 320, 360, 390, 768, 1024, 1440, and 1920 CSS px in both themes, selected text contrast, focus restoration, search, filtering, and persisted sound and volume. It also uses a short viewport to exercise entry with reduced space and a landscape viewport. Play the boards and Trivia from narrow contexts and verify spectator and playing-host flows.
+- The lobby browser case checks clipboard feedback, role changes, recovery from a lost acknowledgement, temporary transport failure, browser offline and online events, refresh, seat reuse, and room closure. The HTTPS suite repeats the three games through the built app with the gated guest flow and verifies private Trivia projections.
+- Run `go test -tags=ryevo_load -run '^TestLocalRoomLoad$' -count=1 -v ./internal/httpapi` for default local counts 10, 25, 50, and 100. The test creates its own loopback listener and SQLite fixture. Use isolated `RYEVO_LOAD_CONNECTIONS=250` or `500` runs only after checking local resources. Larger cohorts pace admissions through the normal limiter. [Method and results](PERFORMANCE_REPORT.md)
+- For synthetic screenshot and heap evidence, set `RYEVO_BROWSER_EVIDENCE=1` and run the browser suites with a separate ignored output directory. Capture the dashboard, roster, and live games without publishing room codes or credentials.
+
 Run the local module benchmark with `go test -run '^$' -bench '^BenchmarkTwelvePlayerTriviaRound$' -benchmem -cpu 1 ./internal/games/trivia`. It processes twelve answers and encodes twelve player views and four spectator views. Keep this result separate from WebSocket latency and pilot capacity measurements.
 
 ## Layers

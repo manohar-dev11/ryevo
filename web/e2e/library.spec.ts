@@ -106,7 +106,7 @@ async function ready(host: Page, pages: Page[]) {
   await expect(host.getByRole('heading', { name: 'Match in progress' })).toBeVisible();
 }
 
-async function boardMoves(players: [Page, Page], labels: string[], keyboard = false) {
+async function boardMoves(players: [Page, Page], labels: string[], input?: 'keyboard' | 'touch') {
   await expect
     .poll(async () => {
       const first = await players[0].getByText('Your turn', { exact: true }).isVisible();
@@ -119,9 +119,11 @@ async function boardMoves(players: [Page, Page], labels: string[], keyboard = fa
     const player = players[(first + index) % 2];
     const button = player.getByRole('button', { name, exact: true });
     await expect(button).toBeEnabled();
-    if (keyboard && index === 0) {
+    if (input === 'keyboard' && index === 0) {
       await button.focus();
       await player.keyboard.press('Enter');
+    } else if (input === 'touch') {
+      await button.tap();
     } else {
       await button.click();
     }
@@ -139,6 +141,7 @@ test('six guests play the production library with a spectating host in one room'
 }, info) => {
   test.setTimeout(150_000);
   const https = baseURL?.startsWith('https:') ?? false;
+  const evidence = process.env.RYEVO_BROWSER_EVIDENCE === '1';
   const hostContext = await browser.newContext({
     baseURL,
     ignoreHTTPSErrors: https,
@@ -149,6 +152,7 @@ test('six guests play the production library with a spectating host in one room'
       browser.newContext({
         baseURL,
         ignoreHTTPSErrors: https,
+        hasTouch: [0, 2, 3].includes(i),
         viewport: i === 0 ? { width: 320, height: 740 } : { width: 1080, height: 800 },
       }),
     ),
@@ -156,11 +160,32 @@ test('six guests play the production library with a spectating host in one room'
   try {
     await Promise.all([hostContext, ...contexts].map(observe));
     const host = await hostContext.newPage();
+    const cdp = evidence ? await hostContext.newCDPSession(host) : undefined;
+    const heap: number[] = [];
+    let catalogRequests = 0;
+    if (evidence)
+      host.on('request', (request) => {
+        if (new URL(request.url()).pathname === '/api/v1/games') catalogRequests++;
+      });
+    async function sampleHeap() {
+      if (!cdp) return;
+      await cdp.send('HeapProfiler.collectGarbage');
+      heap.push((await cdp.send('Runtime.getHeapUsage')).usedSize);
+    }
     const pageResponse = await host.goto('/');
     if (https) {
       expect(pageResponse?.headers()['strict-transport-security']).toBe('max-age=31536000');
       expect(await (await host.request.get('/health')).json()).toEqual({ status: 'ok' });
       expect(await (await host.request.get('/ready')).json()).toEqual({ status: 'ready' });
+    }
+    if (evidence) {
+      await expect(
+        host.getByRole('button', { name: 'Play Tic-Tac-Toe', exact: true }),
+      ).toBeEnabled();
+      await host.screenshot({
+        path: info.outputPath('polish-dashboard.png'),
+        animations: 'disabled',
+      });
     }
     await host.getByRole('button', { name: 'Play Tic-Tac-Toe', exact: true }).click();
     const create = host.getByRole('dialog');
@@ -219,6 +244,12 @@ test('six guests play the production library with a spectating host in one room'
     const setup = host.getByRole('region', { name: 'Room settings' });
     const save = () => setup.getByRole('button', { name: 'Save room settings' }).click();
     const seat = (name: string) => setup.getByRole('checkbox', { name, exact: true });
+    await sampleHeap();
+    if (evidence)
+      await host.getByRole('region', { name: 'Spectators', exact: true }).screenshot({
+        path: info.outputPath('polish-lobby-roster.png'),
+        animations: 'disabled',
+      });
     await deny(friends[0], 'room.start_match', 'FORBIDDEN');
     await seat(names[0]).check();
     await seat(names[1]).check();
@@ -238,6 +269,11 @@ test('six guests play the production library with a spectating host in one room'
     expect(
       await friends[0].evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     ).toBe(true);
+    if (evidence)
+      await friends[0].locator('.match-panel').screenshot({
+        path: info.outputPath('polish-mobile-board.png'),
+        animations: 'disabled',
+      });
 
     let resume = () => {};
     const reconnect = new Promise<void>((resolve) => {
@@ -265,7 +301,7 @@ test('six guests play the production library with a spectating host in one room'
         'Row 2, column 2 · Empty',
         'Row 1, column 3 · Empty',
       ],
-      true,
+      'keyboard',
     );
     await expect(host.locator('.tic-cell.winning')).toHaveCount(3);
     await hostPanel.screenshot({
@@ -274,8 +310,12 @@ test('six guests play the production library with a spectating host in one room'
     });
     await expect(host.getByRole('heading', { name: 'Match results' })).toBeVisible();
     await host.getByRole('button', { name: 'Return to lobby' }).click();
+    await expect(host.getByRole('heading', { name: 'Room lobby' })).toBeVisible();
+    await sampleHeap();
 
     await setup.getByLabel('Game selection').selectOption('connect-four');
+    await friends[2].setViewportSize({ width: 390, height: 700 });
+    await friends[3].setViewportSize({ width: 360, height: 640 });
     await seat(names[0]).uncheck();
     await seat(names[1]).uncheck();
     await seat(names[2]).check();
@@ -288,6 +328,14 @@ test('six guests play the production library with a spectating host in one room'
     await host.getByRole('button', { name: 'Light theme' }).click();
     await expect(host.locator('html')).toHaveAttribute('data-theme', 'light');
     await ready(host, [friends[2], friends[3]]);
+    expect(
+      await friends[2].evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    ).toBe(true);
+    const firstDrop = await friends[2]
+      .getByRole('button', { name: 'Drop in column 1' })
+      .boundingBox();
+    expect(firstDrop?.height).toBeGreaterThanOrEqual(44);
+    expect(firstDrop?.width).toBeGreaterThanOrEqual(24);
     await expect(host.getByRole('button', { name: /Drop in column/ })).toHaveCount(0);
     await boardMoves(
       [friends[2], friends[3]],
@@ -300,6 +348,7 @@ test('six guests play the production library with a spectating host in one room'
         'Drop in column 2',
         'Drop in column 1',
       ],
+      'touch',
     );
     await expect(host.locator('.disc-slot.winning')).toHaveCount(4);
     await hostPanel.screenshot({
@@ -308,6 +357,8 @@ test('six guests play the production library with a spectating host in one room'
     });
     await expect(host.getByRole('heading', { name: 'Match results' })).toBeVisible();
     await host.getByRole('button', { name: 'Return to lobby' }).click();
+    await expect(host.getByRole('heading', { name: 'Room lobby' })).toBeVisible();
+    await sampleHeap();
 
     await setup.getByLabel('Game selection').selectOption('trivia');
     await setup.getByLabel('Player limit').fill('6');
@@ -319,12 +370,15 @@ test('six guests play the production library with a spectating host in one room'
     await expect(host.getByRole('heading', { name: 'Players 6/6', exact: true })).toBeVisible();
     await ready(host, friends);
     await expect(host.getByRole('timer', { name: /^Round time left/ })).toBeVisible();
+    expect(
+      await friends[0].evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    ).toBe(true);
     await deny(host, 'game.act', 'FORBIDDEN');
     const quizAnswer = (page: Page) =>
       page.getByRole('group', { name: 'Answer choices' }).getByRole('button').first();
     for (let round = 1; round <= 5; round++) {
       await expect(host.locator('.quiz-heading strong')).toHaveText(String(round));
-      await quizAnswer(friends[0]).click();
+      await quizAnswer(friends[0]).tap();
       await expect(friends[0].getByText('Answer locked · A', { exact: true })).toBeVisible();
       await expect(host.getByText('1 of 6 locked', { exact: true })).toBeVisible();
       await expect(host.getByText('Correct answer', { exact: true })).toHaveCount(0);
@@ -361,6 +415,15 @@ test('six guests play the production library with a spectating host in one room'
 
     await host.getByRole('button', { name: 'Return to lobby' }).click();
     await expect(host.getByRole('heading', { name: 'Room lobby' })).toBeVisible();
+    await sampleHeap();
+    if (evidence) {
+      const evidenceData = JSON.stringify({ catalogRequests, postGCHeapBytes: heap });
+      console.info(evidenceData);
+      await info.attach('Host browser measurements', {
+        body: evidenceData,
+        contentType: 'application/json',
+      });
+    }
     expect(new URL(host.url()).pathname === roomRoute).toBe(true);
     expect((await host.getByLabel('Room code', { exact: true }).inputValue()) === code).toBe(true);
     expect(

@@ -42,6 +42,10 @@ jobs:
       - run: go vet ./cmd/... ./internal/...
       - run: go test ./cmd/... ./internal/...
       - run: go test -race ./cmd/... ./internal/...
+      - name: Check loopback load and cleanup
+        run: go test -tags=ryevo_load -run '^TestLocalRoomLoad$' -count=1 ./internal/httpapi
+        env:
+          RYEVO_LOAD_CONNECTIONS: '10'
       - run: go build ./cmd/... ./internal/...
 
   frontend:
@@ -83,12 +87,15 @@ jobs:
       - run: npm run test:e2e
       - run: npm run build
       - run: npm run test:alpha
+        env:
+          RYEVO_BROWSER_EVIDENCE: '1'
       - uses: actions/upload-artifact@v7
         with:
           name: spectator-match-screenshots
           path: |
             web/test-results/**/spectator-*.png
             web/test-results/**/production-*.png
+            web/test-results/alpha/**/polish-*.png
           if-no-files-found: error
 
   container:

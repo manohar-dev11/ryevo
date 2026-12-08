@@ -87,6 +87,7 @@ export class MultiplayerError extends Error {
     public readonly status: number,
     message: string,
     public readonly code?: string,
+    public readonly retryAfterMs?: number,
   ) {
     super(message);
   }
@@ -104,12 +105,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null);
     const error = record(record(payload)?.error);
+    const retry = response.headers.get('Retry-After');
     throw new MultiplayerError(
       response.status,
       typeof error?.message === 'string'
         ? error.message
         : 'The multiplayer service is unavailable.',
       typeof error?.code === 'string' ? error.code : undefined,
+      retry && /^\d+$/.test(retry) ? Math.min(60_000, Number(retry) * 1_000) : undefined,
     );
   }
   return (await response.json()) as T;
@@ -166,7 +169,20 @@ export function listGames(signal?: AbortSignal) {
 }
 
 export function messageFor(err: unknown): string {
-  return err instanceof MultiplayerError ? err.message : 'Could not reach Ryevo. Try again.';
+  if (!(err instanceof MultiplayerError))
+    return 'Could not reach Ryevo. Check your connection and try again.';
+  switch (err.code) {
+    case 'ROOM_UNAVAILABLE':
+      return 'That room code or link is invalid, or the room has ended. Ask the host for a current invitation.';
+    case 'ROOM_FULL':
+      return 'The selected role is full. Try another role if one is available.';
+    case 'SESSION_EXPIRED':
+      return 'Your guest session expired. Open the invitation again to rejoin.';
+    case 'RATE_LIMITED':
+      return 'Too many attempts. Wait a minute, then try again.';
+    default:
+      return err.message;
+  }
 }
 
 interface SnapshotFrame {
@@ -320,18 +336,55 @@ export function connectLobby(
   let syncId: string | undefined;
   let timer: number | undefined;
   let snapshotTimer: number | undefined;
+  let confirmationTimer: number | undefined;
+  let confirming: string | undefined;
+  let requestSync: (() => void) | undefined;
   let probe: AbortController | undefined;
   let disposed = false;
+  let terminal = false;
   let attempts = 0;
 
-  function connect() {
-    if (disposed) return;
+  function clearConfirmation(requestId?: string) {
+    if (requestId && requestId !== confirming) return;
+    window.clearTimeout(confirmationTimer);
+    confirming = undefined;
+  }
+
+  function detach() {
     window.clearTimeout(timer);
     window.clearTimeout(snapshotTimer);
+    clearConfirmation();
     probe?.abort();
-    socket?.close();
+    probe = undefined;
+    const oldSocket = socket;
+    socket = undefined;
+    oldSocket?.close();
     snapshot = undefined;
     syncId = undefined;
+    requestSync = undefined;
+  }
+
+  function offline() {
+    if (disposed || terminal) return;
+    detach();
+    callbacks.view({
+      status: 'reconnecting',
+      message: 'You’re offline. Ryevo will reconnect when your network returns.',
+      ...previous,
+    });
+  }
+
+  function online() {
+    if (!disposed && !terminal && !socket) connect();
+  }
+
+  function connect() {
+    if (disposed || terminal) return;
+    if (!navigator.onLine) {
+      offline();
+      return;
+    }
+    detach();
     callbacks.view({ status: previous.room ? 'reconnecting' : 'connecting', ...previous });
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const active = new WebSocket(
@@ -344,14 +397,24 @@ export function connectLobby(
     }, 8_000);
     function sync() {
       if (syncId || active.readyState !== WebSocket.OPEN) return;
+      clearConfirmation();
       syncId = crypto.randomUUID();
       callbacks.view({ status: 'syncing', ...previous });
       window.clearTimeout(snapshotTimer);
       snapshotTimer = window.setTimeout(() => {
         if (socket === active && syncId) active.close();
       }, 8_000);
-      active.send(JSON.stringify({ v: 1, type: 'sync.request', requestId: syncId }));
+      active.send(
+        JSON.stringify({
+          v: 1,
+          type: 'sync.request',
+          requestId: syncId,
+          streamId: snapshot?.streamId,
+          revision: snapshot?.revision,
+        }),
+      );
     }
+    requestSync = sync;
 
     active.onmessage = (event: MessageEvent) => {
       if (disposed || socket !== active) return;
@@ -361,6 +424,7 @@ export function connectLobby(
         return;
       }
       if (frame.type === 'room.snapshot') {
+        if (syncId && frame.requestId !== syncId) return;
         const synced =
           !!syncId &&
           frame.requestId === syncId &&
@@ -377,8 +441,10 @@ export function connectLobby(
         };
         callbacks.view({ status: 'connected', ...previous });
       } else if (frame.type === 'command.accepted') {
+        clearConfirmation(frame.requestId);
         callbacks.accepted(frame.requestId);
       } else {
+        if (frame.requestId) clearConfirmation(frame.requestId);
         callbacks.rejected(frame.error.message, frame.requestId);
         if (['STALE_STATE', 'STALE_ACTION', 'MATCH_MISMATCH'].includes(frame.error.code)) sync();
       }
@@ -387,39 +453,62 @@ export function connectLobby(
     active.onclose = async (event) => {
       if (disposed || socket !== active) return;
       window.clearTimeout(snapshotTimer);
+      clearConfirmation();
       snapshot = undefined;
+      requestSync = undefined;
       if ([4401, 4404, 4409, 1008].includes(event.code)) {
+        terminal = true;
         callbacks.view({
           status: 'closed',
-          message: event.reason || 'The room is unavailable.',
+          message:
+            event.code === 4401
+              ? 'Your guest session expired. Open the invitation again to rejoin.'
+              : event.reason || 'The room is unavailable.',
           retry: event.code === 4409 || event.code === 1008,
         });
+        return;
+      }
+      if (!navigator.onLine) {
+        offline();
         return;
       }
       callbacks.view({ status: 'reconnecting', ...previous });
       const check = new AbortController();
       probe = check;
       const timeout = window.setTimeout(() => check.abort(), 3000);
+      let retryAfter = 0;
       try {
         await membership(roomId, check.signal);
       } catch (err) {
         if (disposed || socket !== active) return;
         if (err instanceof MultiplayerError && [401, 403, 404].includes(err.status)) {
-          callbacks.view({ status: 'closed', message: err.message });
+          terminal = true;
+          callbacks.view({ status: 'closed', message: messageFor(err) });
           return;
+        }
+        if (err instanceof MultiplayerError && err.status === 429) {
+          retryAfter = err.retryAfterMs ?? 5000;
+          callbacks.view({
+            status: 'reconnecting',
+            message: 'The service is busy. Ryevo will retry shortly.',
+            ...previous,
+          });
         }
       } finally {
         window.clearTimeout(timeout);
       }
       if (!disposed && socket === active)
-        timer = window.setTimeout(connect, reconnectDelay(attempts++));
+        timer = window.setTimeout(connect, Math.max(retryAfter, reconnectDelay(attempts++)));
     };
   }
 
+  window.addEventListener('offline', offline);
+  window.addEventListener('online', online);
   connect();
   return {
     send(type: string, payload: object) {
-      if (!snapshot || syncId || socket?.readyState !== WebSocket.OPEN) return undefined;
+      if (!snapshot || syncId || confirming || socket?.readyState !== WebSocket.OPEN)
+        return undefined;
       const requestId = crypto.randomUUID();
       socket.send(
         JSON.stringify({
@@ -431,15 +520,27 @@ export function connectLobby(
           revision: snapshot.revision,
         }),
       );
+      confirming = requestId;
+      confirmationTimer = window.setTimeout(() => {
+        clearConfirmation(requestId);
+        requestSync?.();
+        callbacks.rejected(
+          'The room did not confirm the action. Check the refreshed state before trying again.',
+          requestId,
+        );
+      }, 4500);
       return requestId;
     },
-    reconnect: connect,
+    reconnect() {
+      terminal = false;
+      attempts = 0;
+      connect();
+    },
     dispose() {
       disposed = true;
-      window.clearTimeout(timer);
-      window.clearTimeout(snapshotTimer);
-      probe?.abort();
-      socket?.close();
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('online', online);
+      detach();
     },
   };
 }

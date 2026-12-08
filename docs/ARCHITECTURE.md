@@ -43,6 +43,12 @@ Allow one primary socket per membership in a room. A newer attach supersedes the
 
 The Go composition root registers two board modules and Multiplayer Trivia. The boards share series progression and immediate move validation. Trivia embeds a local question bank and uses the same action windows for simultaneous answers, reveal, and intermission. The frontend loads board and Trivia views on demand. The host can change the next roster and both room limits in one lobby command. One owner validates the update against live membership and host mode before publishing it. [Phase 4 ADR](adr/0009-phase-4-production-rosters-and-trivia.md)
 
+### Phase 5 application and broadcast
+
+The dashboard loads the game catalog once per document and hands it to discovery, room entry, and the lobby. The room bundle loads on navigation and the match views still load by game key. During a room broadcast the owner shares the immutable public match projection across viewers without eligible seats. The frame, viewer ID, permissions, and delivery queue still belong to each recipient. [Projection ADR](adr/0011-phase-5-public-projection-reuse.md)
+
+Future computer players can use a bounded local decision worker. The room supplies immutable seat-scoped input, owns all validation and mutation, and rejects worker results from an old match or action window. [Computer-player proposal](BOT_ENGINE.md)
+
 ## Room lifetime and recovery
 
 The room moves from lobby through countdown and active play to results. The host can return everyone to the lobby or rematch after fresh readiness. Room ID and invitation survive game switches. Members keep their room identities while each match freezes its roster and assigns a fresh ID. Host authority belongs to a room member in either role. [Game lifecycle and policy defaults](GAME_ENGINE.md#room-and-match-lifecycle)
@@ -50,6 +56,8 @@ The room moves from lobby through countdown and active play to results. The host
 The room owner checks expiration on each admission or attach and when its timer wakes. By default, the last detach starts a 30-minute empty-room window. A live attach clears it. New admissions reserve a place for 60 seconds by default to complete attachment. A repeat admission retains the original deadline, and a pending admission can still be cut short by room expiry. At expiry the owner releases match resources and removes room and invitation indexes.
 
 Browser refreshes and transient disconnects can recover the current authorized view within the reservation, while the owner is live. Restart or deployment ends live rooms and matches. A retained database and verifier key preserve guest identity. Proposed match checkpoint and restart behavior is tracked under PRD D-10. [Database design](DATABASE_DESIGN.md#recovery-and-cleanup)
+
+The browser suspends room attempts while offline and resumes when the network returns with the same guest session. A missing command acknowledgement requests a fresh snapshot and leaves the decision to retry with the user. Terminal session and supersession states stop automatic retries. [Protocol](PROTOCOL.md#connect-and-synchronize)
 
 ## Deployment and scale
 

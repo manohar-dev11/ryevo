@@ -14,6 +14,8 @@
     | 'discs'
     | 'quiz'
     | 'sound'
+    | 'search'
+    | 'sliders'
     | 'mute';
 
   let { name, size = 20 }: { name: IconName; size?: number } = $props();
@@ -68,6 +70,10 @@
     />
   {:else if name === 'quiz'}
     <rect x="4" y="5" width="16" height="14" rx="2" /><path d="m8 11 2 2 4-4m2 6h1" />
+  {:else if name === 'search'}
+    <circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" />
+  {:else if name === 'sliders'}
+    <path d="M4 6h7m4 0h5M4 12h3m4 0h9M4 18h10m4 0h2M11 4v4m-4 2v4m7 2v4" />
   {:else if name === 'sound' || name === 'mute'}
     <path d="M3 9h4l5-4v14l-5-4H3z" />
     {#if name === 'sound'}<path d="M15 9a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12" />
