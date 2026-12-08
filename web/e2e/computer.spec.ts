@@ -11,8 +11,10 @@ test('private practice plays, restores a seat, and rematches on a narrow screen'
   page,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Light theme', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   const practice = page.getByRole('button', { name: 'Play vs Computer: Tic-Tac-Toe' });
   await practice.focus();
   await practice.press('Enter');
@@ -21,22 +23,26 @@ test('private practice plays, restores a seat, and rematches on a narrow screen'
   await expect(dialog.getByLabel('Guest nickname')).toHaveValue('Player');
   await fillGuest(page, 'Solo Guest');
   await dialog.getByLabel('Computer difficulty').selectOption('hard');
-  await dialog.getByLabel('Reaction delay (ms)').fill('350');
+  await dialog.getByLabel('Reaction delay (ms)').fill('600');
   await dialog.getByRole('button', { name: 'Open practice room' }).click();
   await expect(page.getByText('Private practice', { exact: true })).toBeVisible();
   await expect(page.getByText('Computer · Hard · Ready')).toBeVisible();
+  await expect(page.getByText('Not ready', { exact: false })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Invite guests' })).toHaveCount(0);
   const room = page.url();
   const settings = page.getByRole('region', { name: 'Practice settings' });
   await settings.getByLabel('Turn timer').selectOption('0');
   await settings.getByRole('button', { name: 'Save practice settings' }).click();
+  const start = page.getByRole('button', { name: 'Start practice' });
+  await expect(start).toBeEnabled();
   if (process.env.RYEVO_BROWSER_EVIDENCE === '1') {
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
       path: info.outputPath('production-computer-practice-lobby.png'),
       fullPage: true,
     });
   }
-  await page.getByRole('button', { name: 'Start practice' }).click();
+  await start.click();
   await expect(page.getByRole('heading', { name: 'Match in progress' })).toBeVisible();
   const board = page.getByRole('group', { name: 'Tic-Tac-Toe board' });
   const empty = board.getByRole('button', { name: /Empty/ });
@@ -46,6 +52,7 @@ test('private practice plays, restores a seat, and rematches on a narrow screen'
   await expect(page.getByText('Computer 1 is thinking…')).toBeVisible();
   await expect(empty).toHaveCount(before - 2);
   await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.getByText('Your turn', { exact: true })).toBeVisible();
   await expect(empty).toHaveCount(before - 2);
   expect(page.url()).toBe(room);

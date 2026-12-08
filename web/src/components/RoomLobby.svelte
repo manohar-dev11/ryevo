@@ -378,6 +378,7 @@
                               : member.presence === 'joining'
                                 ? 'Joining'
                                 : 'Reconnecting'}{member.role === 'player' &&
+                          (!room.practice || member.computer) &&
                           (room.phase === 'lobby' || room.phase === 'results')
                             ? member.ready
                               ? ' · Ready'

@@ -153,7 +153,9 @@
   {:else}
     <form class="room-form" onsubmit={submit}>
       {#if guest}
-        <p>Playing as <strong>{guest.displayName}</strong></p>
+        <p>
+          {mode === 'practice' ? 'Playing as' : 'Joining as'} <strong>{guest.displayName}</strong>
+        </p>
       {:else}
         <label>
           Guest nickname <input
