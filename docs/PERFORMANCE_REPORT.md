@@ -1,4 +1,27 @@
-# Phase 5 performance and verification
+# Performance and verification
+
+## Phase 5.5 computer players
+
+Measured on 8 December 2026 on Windows amd64, an Intel Core i5-13450HX with 16 logical processors and 15.7 GiB RAM, using Go 1.27.4, `GOMAXPROCS=4`, and a `GOMEMLIMIT=320MiB` soft target. The isolated harness ran the real room owners and peer mailboxes, with a two-human Connect Four match alongside 0, 1, 4, or 8 computer-versus-computer matches. Computer rooms used Expert and a 50 ms reaction setting. Each reported computer latency is the elapsed time from a turn opening to its committed move, including reaction delay, queue time, and computation. Human latency is from submission to the room owner's return, excluding browser and network time. Each stage submitted 32 human moves successfully.
+
+- **Human baseline.** Mean/p95/max submission time was 0.048/0.528/1.018 ms. Go user CPU was 3.5% of one logical core. Sampled peak live heap was 0.75 MiB with six goroutines.
+- **One computer room.** Twelve computer moves averaged 78.847 ms, with a p95 and maximum of 106.001 ms. Go user CPU was 21.9% of one core. Peak heap was 0.86 MiB with eight goroutines. Human p95 was below the clock resolution, with a 0.509 ms maximum.
+- **Four computer rooms.** Forty-eight computer moves averaged 87.137 ms, with a p95 of 118.428 ms and a maximum of 118.929 ms. Go user CPU was 101.0% of one core. Peak heap was 1.16 MiB with 14 goroutines. Human p95 and maximum were 0.316 and 1.023 ms.
+- **Eight computer rooms.** Ninety-six computer moves averaged 88.940 ms, with a p95 of 118.163 ms and a maximum of 124.371 ms. Go user CPU was 172.2% of one core. Peak heap was 1.55 MiB with 22 goroutines. Human p95 and maximum were 0.518 and 0.534 ms.
+- **Eight computer rooms with the production search allowance.** Ninety-six moves averaged 63.069 ms, with a p95 of 67.302 ms and a maximum of 88.704 ms. Go user CPU was 8.3% of one core, including the human room and test harness. Peak heap was 1.65 MiB with 22 goroutines. Human latency fell below the local clock's resolution in this run. The 60 ms/s search allowance trades search quality under load for capacity to handle room actions. Render Free provides 0.1 CPU and 512 MB per web instance. [Render compute plans](https://render.com/docs/compute-plans#web-service-plans)
+
+CPU is Go runtime user CPU over the match sample. Peak heap and goroutines are samples, including the local observers. The pool test observed two concurrent workers with all 32 queue slots filled. Canceled queued jobs skipped execution, running jobs exited when canceled, and the saturated-owner test committed a legal move without waiting for a worker. The registry emptied about 1.01 seconds after all peers disconnected in each stage, with three or four goroutines remaining compared with three at setup. Cleanup timing includes the human-only fixture's one-second idle timeout. The local samples establish that human commands still completed under competing search. Their short duration and Windows clock resolution limit comparisons between submillisecond measurements.
+
+The separate Connect Four benchmark measures one preparation and selection with reaction delay excluded. On the empty board, Easy/Medium/Hard/Expert averaged approximately 0.004/0.012/3.43/10.13 ms. At eight moves in a quiet position these were 0.003/0.012/4.05/17.66 ms. In a tactical ten-move position the immediate checks kept all four levels below 0.004 ms per operation. Each case reported 24 allocations and 1,152–1,177 allocated bytes per operation. These are allocation totals per decision. Measure longer mixed play, socket and database overhead, constrained Linux CPU scheduling, and physical 8 GB device behaviour before using the figures as a capacity estimate.
+
+```powershell
+$env:GOMAXPROCS = '4'
+$env:GOMEMLIMIT = '320MiB'
+go test -p 2 -tags=ryevo_computer_load -run '^TestComputerRoomLoad$|^TestFullComputerQueueFallsBackWithoutWaiting$' -v -count=1 ./internal/lobby
+go test -p 2 -run '^$' -bench '^BenchmarkConnectFourComputer$' -benchmem -benchtime=350ms -count=1 ./internal/games/boards
+```
+
+## Phase 5 product polish
 
 Measurements on 7 December 2026 compare merged alpha commit `773ffd4` with the product-polish branch. The test host was Windows amd64 with an Intel Core i5-13450HX, 16 logical processors, and 15.7 GiB RAM. Go was 1.27.4 and Node was 22.20.0. The load fixture ran with `GOMAXPROCS=4` and a `GOMEMLIMIT=384MiB` soft GC target. Validation on a physical 8 GB reference laptop remains open.
 

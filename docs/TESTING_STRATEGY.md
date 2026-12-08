@@ -31,6 +31,13 @@ Run the benchmark with `go test -run '^$' -bench '^BenchmarkActionAndProjections
 
 Run the local module benchmark with `go test -run '^$' -bench '^BenchmarkTwelvePlayerTriviaRound$' -benchmem -cpu 1 ./internal/games/trivia`. It processes twelve answers and encodes twelve player views and four spectator views. Keep this result separate from WebSocket latency and pilot capacity measurements.
 
+## Phase 5.5 computer players
+
+- Go tests check production strategy registration, seeded legal moves, an independent oracle for every reachable playable 3×3 Tic-Tac-Toe position, Connect Four tactics, and the Trivia accuracy and visibility boundary.
+- Owner tests cover host permissions, bot capacity and transfer denial, incompatible games, private practice, reconnect, rematch, spectator views, stale match results, cancellation, rate limits, and fallback under queue saturation. Pool tests exercise two simultaneous workers, a full queue, timeouts, production search allowance, and cancellation at shutdown. Run the backend suite with the race detector on Linux.
+- The Vite and built loopback HTTPS Playwright suites exercise narrow light-mode solo play with reduced motion and refresh, plus an independent spectator watching two computers finish a match. Screenshot evidence requires `RYEVO_BROWSER_EVIDENCE=1`. Fixture guests and the in-memory guest database are isolated from the hosted service.
+- Run the opt-in `ryevo_computer_load` fixture for progressively larger groups of real room owners and compare against the two-human baseline. It has no network listener. Report its scope separately from the loopback WebSocket load and Render capacity. [Reproduction and measurements](PERFORMANCE_REPORT.md#phase-55-computer-players)
+
 ## Layers
 
 - **Go unit and model tests.** Use table-driven rules tests and deterministic clocks and seeds. Cover all board win directions, draws, invalid and post-terminal moves, Trivia scoring and ties, and deadline equality. Assert private snapshots are never returned as public views. Exercise each module through the shared engine contract.
