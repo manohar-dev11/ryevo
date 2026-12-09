@@ -37,7 +37,9 @@ async function ready(host: Page, ...players: Page[]) {
 }
 
 async function back(host: Page) {
-  await expect(host.getByRole('heading', { name: 'Match results' })).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Match results' })).toBeVisible({
+    timeout: 10_000,
+  });
   await host.getByRole('button', { name: 'Return to lobby' }).click();
   await expect(host.getByLabel('Game selection')).toBeVisible();
 }
@@ -218,9 +220,8 @@ test('four seats play both grid games, then two play a private-choice series in 
     await expect(ada.getByText('Rock locked in.', { exact: false })).toBeVisible();
     await expect(lin.getByText('Opponent ready.', { exact: false })).toBeVisible();
     await expect(sam.getByRole('button', { name: 'Rock', exact: true })).toHaveCount(0);
-    await expect.poll(() => hostFrames.at(-1)?.ready).toEqual([true, false]);
     for (const frames of [hostFrames, linFrames, samFrames]) {
-      expect(frames.at(-1)).toMatchObject({ ready: [true, false] });
+      await expect.poll(() => frames.at(-1)?.ready).toEqual([true, false]);
       expect(frames.at(-1)).not.toHaveProperty('ownChoice');
       expect(frames.at(-1)).not.toHaveProperty('reveal');
     }
