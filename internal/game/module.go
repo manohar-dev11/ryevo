@@ -71,8 +71,9 @@ type Context struct {
 
 type Setup struct {
 	Context
-	Seed    uint64
-	Rematch bool
+	Seed      uint64
+	Rematch   bool
+	GameIndex uint64 // Zero-based match start index for this game in the room.
 }
 
 type TimerKind string

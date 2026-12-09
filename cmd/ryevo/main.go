@@ -18,6 +18,9 @@ import (
 	"ryevo/internal/config"
 	"ryevo/internal/game"
 	"ryevo/internal/games/boards"
+	"ryevo/internal/games/dots"
+	"ryevo/internal/games/rps"
+	"ryevo/internal/games/sos"
 	"ryevo/internal/games/trivia"
 	"ryevo/internal/guest"
 	"ryevo/internal/httpapi"
@@ -65,6 +68,9 @@ func productionRegistrations() []game.Registration {
 		boards.TicTacToe().Registration(),
 		boards.FourInARow().Registration(),
 		quiz.Registration(),
+		sos.Rules{}.Registration(),
+		dots.Rules{}.Registration(),
+		rps.Rules{}.Registration(),
 	}
 }
 
