@@ -1,15 +1,28 @@
 import { expect, it } from 'vitest';
 import { gamesIn } from './catalog';
 
-it('includes the three library titles and filters by category', () => {
+it('includes the six library titles and filters overlapping categories', () => {
   expect(gamesIn('All games').map((game) => game.title)).toEqual([
     'Tic-Tac-Toe',
     'Four in a Row',
     'Multiplayer Trivia',
+    'SOS',
+    'Dots and Boxes',
+    'Rock Paper Scissors',
   ]);
-  expect(gamesIn('Board Games').map((game) => game.id)).toEqual(['tic-tac-toe', 'connect-four']);
-  expect(gamesIn('Party Games').map((game) => game.id)).toEqual(['trivia']);
-  expect(gamesIn('Backbench Classics').map((game) => game.id)).toEqual(['tic-tac-toe']);
+  expect(gamesIn('Board Games').map((game) => game.id)).toEqual([
+    'tic-tac-toe',
+    'connect-four',
+    'sos',
+    'dots-and-boxes',
+  ]);
+  expect(gamesIn('Party Games').map((game) => game.id)).toEqual(['trivia', 'rock-paper-scissors']);
+  expect(gamesIn('Backbench Classics').map((game) => game.id)).toEqual([
+    'tic-tac-toe',
+    'sos',
+    'dots-and-boxes',
+    'rock-paper-scissors',
+  ]);
 });
 
 it('combines normalized search and category filters without inventing unavailable games', () => {

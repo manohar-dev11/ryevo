@@ -22,6 +22,9 @@ const games = new Map<string, Entry>([
   ['tic-tac-toe', board],
   ['connect-four', board],
   ['trivia', { version: 1, load: () => import('./TriviaGame.svelte') }],
+  ['sos', { version: 1, load: () => import('./SosGame.svelte') }],
+  ['dots-and-boxes', { version: 1, load: () => import('./DotsGame.svelte') }],
+  ['rock-paper-scissors', { version: 1, load: () => import('./RpsGame.svelte') }],
 ]);
 
 if (import.meta.env.DEV && import.meta.env.MODE === 'e2e') {

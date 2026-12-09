@@ -6,11 +6,15 @@
     clock,
     duration,
     warn,
+    label,
+    warning = 'Five seconds or less to answer.',
   }: {
     timer: MatchTimer;
     clock: ClockSample;
     duration?: number;
     warn?: () => void;
+    label?: string;
+    warning?: string;
   } = $props();
   let now = $state(performance.now());
   let seconds = $derived(secondsRemaining(timer.deadline, clock, now));
@@ -27,6 +31,7 @@
     intermission: 'Intermission',
     match: 'Match time left',
   };
+  let timerLabel = $derived(label ?? labels[timer.kind]);
 
   $effect(() => {
     const tick = () => (now = performance.now());
@@ -44,8 +49,8 @@
 </script>
 
 <div class="clock-panel" class:near-end={nearEnd}>
-  <span class="match-clock" role="timer" aria-label={`${labels[timer.kind]} ${seconds} seconds`}>
-    {labels[timer.kind]} <time datetime={timer.deadline}>{display}</time>
+  <span class="match-clock" role="timer" aria-label={`${timerLabel} ${seconds} seconds`}>
+    {timerLabel} <time datetime={timer.deadline}>{display}</time>
   </span>
   {#if duration}
     <progress
@@ -58,6 +63,6 @@
 </div>
 {#if timer.kind === 'round'}
   <span class="sr-only" role="status">
-    {nearEnd ? 'Five seconds or less to answer.' : ''}
+    {nearEnd ? warning : ''}
   </span>
 {/if}
