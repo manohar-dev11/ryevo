@@ -5,9 +5,9 @@ The next catalog target is 12 playable games. The three existing games stay on t
 1. Tic-Tac-Toe, playable.
 2. Four in a Row, playable with the `connect-four` protocol key.
 3. Multiplayer Trivia, playable.
-4. SOS, first planned addition in Backbench Classics.
-5. Dots and Boxes, planned in Backbench Classics.
-6. Rock Paper Scissors, planned in Party Games.
+4. [SOS](SOS.md), playable in Backbench Classics, Board Games, and Word and Puzzle Games.
+5. [Dots and Boxes](DOTS_AND_BOXES.md), playable in Backbench Classics, Board Games, and Competitive Games.
+6. [Rock Paper Scissors](ROCK_PAPER_SCISSORS.md), playable in Backbench Classics, Party Games, and Competitive Games.
 7. Word Chain, planned in Word and Puzzle Games.
 8. Memory Cards, planned in Card Games.
 9. Typing Race, planned in Competitive Games.
@@ -15,9 +15,11 @@ The next catalog target is 12 playable games. The three existing games stay on t
 11. Ludo, planned in Board Games.
 12. Draw and Guess, planned in Entertainment.
 
-Backbench Classics is the discovery category for nostalgic games. The interface registers all catalog categories and displays the playable games it can serve. If a future title is ever shown in discovery, label its unavailable state and keep its play control disabled.
+**Backbench Classics** · From the last bench to the online world.
 
-## SOS first
+The collection includes SOS, Dots and Boxes, Tic-Tac-Toe, and Rock Paper Scissors. Discovery categories share a single game entry, its guide, and the live server availability used by online and practice actions.
+
+## SOS rules and acceptance
 
 - Two to four players share a customizable board. The host configures its dimensions and an optional turn timer in the lobby. Validate both dimensions against game-size and resource limits before starting. Freeze those settings for the match.
 - A player chooses an unused cell and places either S or O. Detect horizontal, vertical, and both diagonal SOS lines involving the placed square. Count every newly completed line from the move once. A move that completes one or more lines earns another turn. When the board is full, rank by points and represent ties consistently with the shared results contract.
@@ -27,4 +29,4 @@ Backbench Classics is the discovery category for nostalgic games. The interface 
 
 ## Release order
 
-Start with SOS to validate variable-sized boards, multi-line scoring, and strategies for more than two seats. Stage the remaining titles by rules, content, and fairness complexity. Chess licensing and engine budgets, typing input and accessibility, and moderation for drawn or shared content need review before their respective releases. Checkers, Reversi, other card games, social deduction, and Ryevo Originals are later candidates, with strategy and visibility considerations recorded separately. [Roadmap](ROADMAP.md) · [Future strategies](BOT_ENGINE.md#future-strategies) · [Backlog](BACKLOG.md)
+Phase 6.1 delivers the Backbench Classics additions. Stage remaining titles by rules, content, and fairness complexity. Chess licensing and engine budgets, typing input and accessibility, and moderation for drawn or shared content need review before their respective releases. Checkers, Reversi, other card games, social deduction, and Ryevo Originals remain later candidates. [Roadmap](ROADMAP.md) · [Backlog](BACKLOG.md)

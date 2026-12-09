@@ -70,3 +70,12 @@ Set `RYEVO_LOAD_CONNECTIONS=250` and then `500` in separate runs if there is hea
 Chromium covers both themes at 320, 360, 390, 768, 1024, 1440, and 1920 CSS px, an obscured-height entry form, and a landscape viewport. The suite checks contrast for the main text token pairs, game discovery and category states, keyboard and dialog focus, actual synthesized cue creation after enabling sound, and persisted mute and volume. The independent-context game cases cover touch on narrow boards and Trivia, role isolation, interruption and refresh, and a stable in-room invitation. Physical mobile keyboards, screen-reader sessions, and a cross-engine matrix remain open. [WCAG 2.2](https://www.w3.org/TR/WCAG22/) · [Test strategy](TESTING_STRATEGY.md)
 
 Local Go formatting, vet, tests, builds, and module verification passed. Frontend formatting, lint, Svelte and TypeScript checks, 17 unit tests, and the production build passed. The loopback browser suites passed six development cases and two HTTPS/WSS cases. The Go release entry point and npm advisory scans reported zero known vulnerabilities. The production Docker contract is exercised by the hosted image and PostgreSQL tests. [Infrastructure and provider rehearsal](INFRASTRUCTURE.md)
+
+## Phase 6.1 strategy microbenchmarks
+
+Local Windows amd64, Go 1.27.4, Intel Core i5-13450HX. Run `go test -run '^$' -bench BenchmarkComputerLarge -benchtime 150ms -benchmem ./internal/games/sos ./internal/games/dots`. The test uses seeded empty maximum boards with four eligible seats and measures preparing, selecting, encoding, and decoding one action. This is per-decision allocation and time on the local machine.
+
+- SOS 10 × 10, Easy 0.016 ms and 6,475 B/op, Medium 0.087 ms and 6,490 B/op, Hard 0.608 ms and 65,295 B/op, Expert 2.513 ms and 212,137 B/op.
+- Dots and Boxes 7 × 7, Easy 0.012 ms and 2,667 B/op, Medium 0.025 ms and 2,669 B/op, Hard 1.085 ms and 28,147 B/op, Expert 3.538 ms and 160,707 B/op.
+
+The Expert worker budgets are 35 ms and 5,500 visits per decision. Local means cover one position per game and do not establish a render-host capacity, worst-case latency, or concurrent-room tail latency. Room-wide worker and queue limits remain shared across all games.

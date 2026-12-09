@@ -39,6 +39,10 @@ An explicit host leave or expired reservation transfers authority to the earlies
 
 ## View verification
 
+SOS and Dots and Boxes return a new turn window after every move, even when scoring keeps the same player active. This invalidates previous intents and schedules the next computer decision. Each scoring move can finalize multiple lines or boxes. A room supplies a per-game start index for rotating the opener. Grid games award shared first place to a tied subset of eligible seats and a draw when all eligible seats share first.
+
+Rock Paper Scissors preserves a single action window while the two participants lock choices independently. A reveal replaces that window with a timed non-action phase. A match result follows the final reveal. [Backbench rules](GAME_EXPANSION.md) · [ADR 0013](adr/0013-backbench-classics.md)
+
 The room may reuse one immutable public view per revision for viewers without a frozen eligible seat. Always build private seat views individually, including on reconnect. The frontend consumes only the authoritative phase, action window, outcome, and deadline for its animation, sound, and timer cues. [Projection ADR](adr/0011-phase-5-public-projection-reuse.md)
 
 ## Computer seats and practice

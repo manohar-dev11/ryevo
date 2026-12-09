@@ -40,7 +40,7 @@ Versions, ordering, and pilot release gates are proposed. Phase 0 creates the de
 
 ## Phase 6.1 · Game expansion
 
-- Start with SOS in a separately authorized batch after Phase 5.5 review. Grow to 12 playable games as each module passes rules, authorization, responsiveness, accessibility, and operational checks. Reuse the typed computer contract where the rules support it. [Game expansion](GAME_EXPANSION.md)
+- Add SOS, Dots and Boxes, and Rock Paper Scissors through the shared game and computer interfaces. Backbench Classics brings these games and Tic-Tac-Toe into a single discovery collection. The six-game catalog is the Phase 6.1 review scope. Later catalog work and Ryevo Originals have separate milestones. [Game expansion](GAME_EXPANSION.md)
 
 ## Ryevo Originals · Design and playtesting
 
