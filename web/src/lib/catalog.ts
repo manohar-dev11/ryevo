@@ -1,6 +1,9 @@
 import ticArt from '../assets/tic-tac-toe.svg';
 import connectArt from '../assets/connect-four.svg';
 import triviaArt from '../assets/trivia.svg';
+import sosArt from '../assets/sos.svg';
+import dotsArt from '../assets/dots-and-boxes.svg';
+import rpsArt from '../assets/rock-paper-scissors.svg';
 
 export const categories = [
   'All games',
@@ -75,6 +78,53 @@ export const games: readonly Game[] = [
       'Lock one answer before the timer expires. Everyone sees the explanation at reveal.',
       'Correct answers earn 100 points plus up to 50 for speed. Misses and incorrect answers score zero.',
       'Choose the category, difficulty, and timing. When selecting one category and difficulty, choose five questions.',
+    ],
+  },
+  {
+    id: 'sos',
+    title: 'SOS',
+    category: 'Backbench Classics',
+    tags: ['Board Games', 'Word and Puzzle Games'],
+    description:
+      'Write S and O on graph paper, link three letters, and keep the pencil when you score.',
+    artwork: sosArt,
+    players: '2–4 players',
+    icon: 'tic',
+    rules: [
+      'Place S or O in any empty square. Each new horizontal, vertical, or diagonal SOS earns one point.',
+      'In Classic, scoring earns another turn. Fill the board and finish with the most points.',
+      'In Quick, the first SOS wins. If the board fills without an SOS, the match is a draw.',
+    ],
+  },
+  {
+    id: 'dots-and-boxes',
+    title: 'Dots and Boxes',
+    category: 'Backbench Classics',
+    tags: ['Board Games', 'Competitive Games'],
+    description: 'Connect dots and claim boxes. One edge can close two boxes at once.',
+    artwork: dotsArt,
+    players: '2–4 players',
+    icon: 'tic',
+    rules: [
+      'Draw a horizontal or vertical edge between adjacent dots.',
+      'Claim every box you close. Score one point per box and draw again after scoring.',
+      'The most boxes wins. Board settings count columns and rows of boxes.',
+    ],
+  },
+  {
+    id: 'rock-paper-scissors',
+    title: 'Rock Paper Scissors',
+    category: 'Backbench Classics',
+    tags: ['Party Games', 'Competitive Games'],
+    searchTerms: 'RPS',
+    description: 'Lock in a secret choice and reveal together across a quick series.',
+    artwork: rpsArt,
+    players: '2 players',
+    icon: 'discs',
+    rules: [
+      'Rock beats Scissors, Scissors beats Paper, and Paper beats Rock.',
+      'Lock one choice before the deadline. A lone submission wins that round. Two misses or equal choices tie.',
+      'Every round counts toward the series limit. The most round wins takes the series.',
     ],
   },
 ];

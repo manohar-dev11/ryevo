@@ -25,9 +25,15 @@ The reaction setting ranges from 50 to 2,500 ms and defaults to 450 ms. Each dec
 
 Two workers serve a registry-wide queue of 32 jobs. Each room tracks at most one pending decision per seat and uses its existing timer for reaction and execution deadlines. Production reserves up to 60 ms of search per second across both workers for plans with a budget above 8 ms. Workers reserve the plan's limit and return unused wall time. A depleted allowance, full queue, or execution timeout can use the cached legal fallback before the game's deadline. Results go back through a bounded room inbox. The owner rechecks the match, window, seat sequence, generation, identity, and deadline before calling `Match.Act`. Ending or replacing a match, closing a room, or losing all human sockets cancels pending work. The room closes when its last human membership is released. [Security boundaries](SECURITY.md#computer-seat-and-practice-boundaries)
 
+## Backbench Classics strategies
+
+- [SOS](SOS.md) and [Dots and Boxes](DOTS_AND_BOXES.md) copy fixed-size positions and enumerate at most 200 and 112 actions respectively. Easy chooses uniformly among legal moves. Medium ranks scoring and immediate threats. Hard and Expert evaluate bounded continuations with seat-specific scoring, including retained turns. Expert explores up to four plies using a limited set of promising moves. Decisions are heuristic and may miss long chains. Hard uses up to 18 ms and 1,600 visits, and Expert up to 35 ms and 5,500 visits.
+- [Rock Paper Scissors](ROCK_PAPER_SCISSORS.md) passes only previously revealed opponent choices to its worker. Easy is uniform. Medium weights frequencies, Hard adds recency, and Expert adds one- and two-choice transitions. Randomized exploration is included in every adaptive level. No behavioral strategy reliably beats an unpredictable opponent.
+
+The owner requeues a bot after a scoring move because the new turn window invalidates the prior decision. A simultaneous lock preserves the other seat's decision version until reveal.
+
 ## Future strategies
 
-- **SOS and Dots and Boxes.** Enumerate legal placements or edges. Score new lines or completed boxes and model the existing extra-turn rules in both the strategy and tests. For more than two players, consider each eligible opponent's next moves. [SOS brief](GAME_EXPANSION.md#sos-first)
 - **Chess, Checkers, and Reversi.** Expose a bounded board view and reuse each module's move validation. Include promotion, capture sequences, or pass rules as appropriate. Evaluate chess engine licensing, distribution, deterministic testing, and process limits in the separate expansion phase before choosing an engine.
 - **Ludo and Memory Cards.** Give computers the same resolved die result or revealed cards a human seat can observe. Model uncertain outcomes using a seeded sampler. A memory strategy may use a bounded record of public reveals with capacity determined by its difficulty.
 - **Card games, social deduction, and Ryevo Originals.** Project public history, the acting seat's private information, and explicitly authorized team information. Sample unknown cards or roles from the permitted possibilities. Cover visibility during elimination, reveal, and reconnect. [Ryevo Originals exploration](RYEVO_ORIGINALS.md)

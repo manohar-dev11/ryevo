@@ -66,7 +66,9 @@
   <h3>Player scores</h3>
   <Scoreboard
     {standings}
-    unit={result.gameId === 'tic-tac-toe' || result.gameId === 'connect-four'
+    unit={result.gameId === 'tic-tac-toe' ||
+    result.gameId === 'connect-four' ||
+    result.gameId === 'rock-paper-scissors'
       ? 'round wins'
       : 'points'}
   />

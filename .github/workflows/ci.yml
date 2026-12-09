@@ -149,7 +149,7 @@ jobs:
           curl --fail --silent "$base/health" | jq -e '.status == "ok"' >/dev/null
           curl --fail --silent "$base/ready" | jq -e '.status == "ready"' >/dev/null
           curl --fail --silent "$base/api/v1/info" | jq -e '.features == {multiplayer: true, alphaAccessRequired: true}' >/dev/null
-          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["connect-four", "tic-tac-toe", "trivia"]' >/dev/null
+          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["connect-four", "dots-and-boxes", "rock-paper-scissors", "sos", "tic-tac-toe", "trivia"]' >/dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --header "Origin: $origin" --json '{"displayName":"Fixture"}' "$base/api/v1/guest/sessions")" = 403
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \

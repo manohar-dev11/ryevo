@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Phase 6.1 · Backbench Classics
+
+- Added SOS Classic and Quick, Dots and Boxes, and Rock Paper Scissors with original artwork, shared room hosting, and all four computer difficulties.
+- Added the four-game Backbench Classics collection and linked its entries to the same six-game online and practice catalog.
+- Added rotating opening seats, multi-point scoring with extra turns, and an independent lock and reveal window for Rock Paper Scissors. [Rules and release scope](docs/GAME_EXPANSION.md)
+
 ## Unreleased · Phase 5.5 · Computer players and private practice
 
 - Added four computer difficulties to Tic-Tac-Toe, Four in a Row, and Multiplayer Trivia. Computer seats follow the same authoritative game rules and timers as people.

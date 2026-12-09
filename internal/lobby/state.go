@@ -74,6 +74,7 @@ type state struct {
 	options             Options
 	settings            Settings
 	match               *game.Match
+	gameStarts          map[string]uint64
 	members             map[string]*member
 	removed             map[string]bool
 	host, stream        string

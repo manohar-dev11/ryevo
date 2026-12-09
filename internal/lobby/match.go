@@ -119,14 +119,20 @@ func (s *state) start(now time.Time, rematch bool) error {
 	if len(players) < d.MinPlayers || len(players) > min(s.settings.PlayerLimit, d.MaxPlayers) {
 		return ErrRoster
 	}
+	gameKey := s.settings.GameKey
+	index := s.gameStarts[gameKey]
 	match, err := game.NewMatch(module, game.MatchSetup{
 		ID: rand.Text(), RoomID: s.owner.id, Now: now, Countdown: s.options.Countdown,
-		Settings: s.settings.GameOptions, Players: players, Rematch: rematch, Practice: s.practice(),
+		Settings: s.settings.GameOptions, Players: players, Rematch: rematch, Practice: s.practice(), GameIndex: index,
 	})
 	if err != nil {
 		return ErrInvalid
 	}
 	s.match = match
+	if s.gameStarts == nil {
+		s.gameStarts = make(map[string]uint64)
+	}
+	s.gameStarts[gameKey] = index + 1
 	s.resetReady()
 	return nil
 }

@@ -298,6 +298,12 @@
           </button>
         </div>
       {/if}
+      {#if category === 'Backbench Classics'}
+        <section aria-label="Backbench Classics collection">
+          <h3>Backbench Classics</h3>
+          <p>From the last bench to the online world.</p>
+        </section>
+      {/if}
       {#if shownGames.length === 0}
         <div class="empty-games">
           <p role="status">No games match your search and category.</p>

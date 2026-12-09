@@ -24,6 +24,7 @@ type MatchSetup struct {
 	Players    []Participant
 	Rematch    bool
 	Practice   bool
+	GameIndex  uint64
 }
 
 type TimerView struct {
@@ -60,6 +61,7 @@ type Match struct {
 	result             *Result
 	rematch, practice  bool
 	seed               uint64
+	gameIndex          uint64
 }
 
 func NewMatch(game *Registration, setup MatchSetup) (*Match, error) {
@@ -86,7 +88,7 @@ func NewMatch(game *Registration, setup MatchSetup) (*Match, error) {
 	now := setup.Now.UTC()
 	return &Match{
 		id: setup.ID, roomID: setup.RoomID, game: game, settings: settings,
-		players: slices.Clone(setup.Players), nextAction: next, rematch: setup.Rematch, practice: setup.Practice,
+		players: slices.Clone(setup.Players), nextAction: next, rematch: setup.Rematch, practice: setup.Practice, gameIndex: setup.GameIndex,
 		startedAt: now, phase: Starting, sequence: 1,
 		window: Window{Kind: Countdown, Deadline: now.Add(setup.Countdown)},
 	}, nil
@@ -151,7 +153,7 @@ func (m *Match) begin(now time.Time) {
 	_, _ = rand.Read(seed[:])
 	m.seed = binary.LittleEndian.Uint64(seed[8:])
 	state, opening, duration, err := m.game.start(Setup{
-		Context: m.context(now), Seed: binary.LittleEndian.Uint64(seed[:8]), Rematch: m.rematch,
+		Context: m.context(now), Seed: binary.LittleEndian.Uint64(seed[:8]), Rematch: m.rematch, GameIndex: m.gameIndex,
 	}, m.settings)
 	m.settings = nil
 	m.state = state

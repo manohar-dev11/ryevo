@@ -5,7 +5,7 @@ const origin = 'https://127.0.0.1:18443';
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['library.spec.ts', 'computer.spec.ts'],
+  testMatch: ['library.spec.ts', 'computer.spec.ts', 'backbench.spec.ts'],
   outputDir: './test-results/alpha',
   workers: 1,
   use: {

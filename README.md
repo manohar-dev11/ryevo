@@ -2,7 +2,7 @@
 
 *One room. Endless play.*
 
-Ryevo is a browser-based multiplayer platform for Discord communities, friends, and casual players. Guests enter a private room by code or invitation link, then play or watch successive games in the same room. Play Tic-Tac-Toe, Four in a Row, or Multiplayer Trivia. A host can play or spectate while managing the session.
+Ryevo is a browser-based multiplayer platform for Discord communities, friends, and casual players. Guests enter a private room by code or invitation link, then play or watch successive games in the same room. Choose Tic-Tac-Toe, Four in a Row, Multiplayer Trivia, SOS, Dots and Boxes, or Rock Paper Scissors. A host can play or spectate while managing the session.
 
 ## Status
 
@@ -11,6 +11,8 @@ Phase 4 adds the playable library. Both board games support timed or untimed bes
 Phase 5 polishes discovery and room play with responsive layouts, search, theme and sound preferences, and clearer reconnect feedback. Phase 5.5 adds Easy, Medium, Hard, and Expert computer players to all three games. Choose **Play vs Computer** for a private room with an opponent. Choose **Play Online** to play with friends, mix human and computer seats, or host and watch computer players. [Computer-player guide](docs/BOT_ENGINE.md) · [Performance report](docs/PERFORMANCE_REPORT.md)
 
 In practice, select a difficulty and reaction delay, then use **Start practice**. The lobby offers the selected game's normal settings and an **Edit** control for the computer. Use **Rematch** to keep the same setup or **Back to games** to leave. For a watched match, create a room as **Spectate & Host**, add the computer players, and start the match when the roster is ready.
+
+Phase 6.1 adds **Backbench Classics** to discovery. Play [SOS](docs/SOS.md) in Classic or Quick mode, set a rectangular box grid in [Dots and Boxes](docs/DOTS_AND_BOXES.md), or lock simultaneous choices in [Rock Paper Scissors](docs/ROCK_PAPER_SCISSORS.md). All six games support computer opponents.
 
 ## Stack
 

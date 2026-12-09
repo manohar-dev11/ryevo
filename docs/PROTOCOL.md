@@ -104,3 +104,11 @@ The production action objects use a zero-based `cell` in Tic-Tac-Toe, a zero-bas
 Limits are 16 KiB per client message or JSON REST body and 64 KiB per encoded snapshot. Within them, game settings, actions, and projections are limited to 2 KiB, 4 KiB, and 48 KiB respectively. Each owner queues at most 64 operations and each transport buffers at most eight outgoing frames. Each room has up to 16 members across player and spectator capacities, and the service limits active rooms and sockets. Guest, admission, upgrade, and action limits are enforced separately. [Security](SECURITY.md#rate-limiting-and-abuse)
 
 Use URI versioning for REST and an explicit WebSocket subprotocol plus frame major version. Reject unsupported versions before mutation. Within v1, servers and clients tolerate additive optional response fields. Changes to required fields, error meaning, or command semantics require coordinated rollout or a new major version. Game view versions are independently checked by the lazy game client. Test compatibility at the shared fixture boundary.
+
+## Backbench Classics game payloads
+
+All three games have view version 1 and use the normal room command and match action envelopes. Turn, choice, and reveal deadlines use the existing timer view.
+
+- `sos` accepts `{"cell":0,"letter":"S"}` with zero-based row-major cells and uppercase S or O. The projection uses numeric cells (0 empty, 1 S, 2 O), roster-ordered scores, and lines containing `id`, `from`, `to`, and one-based `owner`.
+- `dots-and-boxes` accepts `{"edge":0}`. For W × H boxes, the first W × (H + 1) edge indices are horizontal, followed by vertical edges, both row-major. `edges` and `boxes` use zero for unclaimed and one-based roster position for ownership.
+- `rock-paper-scissors` accepts `{"choice":"rock"}` with lowercase `rock`, `paper`, or `scissors`. Before reveal, public projections publish readiness flags. The acting player's projection can also include their own `ownChoice`. At reveal, `reveal.choices` is roster-ordered, with an empty string for a timeout, and `reveal.winner` is zero for a tie or a one-based seat number. A second submission in the same round is rejected. A submission at the deadline is late.

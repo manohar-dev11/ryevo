@@ -64,6 +64,12 @@
       intermission: 'intermissionSeconds',
     } as const;
     if (kind === 'countdown') return 3;
+    if (gameKey === 'rock-paper-scissors') {
+      if (kind === 'round' && typeof gameOptions?.choiceSeconds === 'number')
+        return gameOptions.choiceSeconds;
+      if (kind === 'reveal' && typeof gameOptions?.revealMs === 'number')
+        return gameOptions.revealMs / 1000;
+    }
     if (!(kind in keys)) return undefined;
     const value = gameOptions?.[keys[kind as keyof typeof keys]];
     return typeof value === 'number' && value > 0 ? value : undefined;
@@ -101,6 +107,14 @@
             {clock}
             duration={timerDuration(match.timer.kind)}
             warn={online ? () => playSound('warn') : undefined}
+            label={gameKey === 'rock-paper-scissors'
+              ? { round: 'Time to choose', reveal: 'Showing choices' }[
+                  match.timer.kind as 'round' | 'reveal'
+                ]
+              : undefined}
+            warning={gameKey === 'rock-paper-scissors'
+              ? 'Five seconds or less to choose.'
+              : undefined}
           />
         {/key}
       {/if}
