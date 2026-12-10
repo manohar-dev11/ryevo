@@ -1,5 +1,15 @@
 # Performance and verification
 
+## Phase 6.2 measurements
+
+Local Windows amd64, Intel Core i5-13450HX. Go benchmark means include 0.915 ms and 398,834 allocated bytes for building the English index, and 19.50 ns without allocation for a known-word lookup. Marshaling an unopened 6×8 Memory Cards projection took 4.68 μs, with 299 JSON bytes. Applying and validating an eight-character typing batch took 66.59 ns without allocation, about 15 million batches/s in the isolated rules benchmark.
+
+Preparing and deciding the opening Expert move averaged 0.257 ms for Word Chain, 0.00853 ms for Memory Cards and 0.00140 ms for Typing Race. Workload and hardware affect these means.
+
+A four-second in-process Typing Race with two Expert computers and one spectating connection produced five outgoing JSON frames totaling 7,276 bytes (1,819 B/s, largest 1,457 bytes). The Go user CPU counter rounded to 0.00% of one core over this sample. Sampled peak process heap was 0.70 MiB. Goroutines went from 2 to 5 and returned to 2 after registry closure. The sample excludes TCP, TLS, browser work and longer passages. These figures do not establish a Render capacity limit.
+
+Reproduce with the game benchmarks in `cmd/ryevo`, `internal/games/{wordchain,memory,typing}` and the tagged `TestTypingRoomTraffic` fixture.
+
 ## Phase 5.5 computer players
 
 Measured on 8 December 2026 on Windows amd64, an Intel Core i5-13450HX with 16 logical processors and 15.7 GiB RAM, using Go 1.27.4, `GOMAXPROCS=4`, and a `GOMEMLIMIT=320MiB` soft target. The isolated harness ran the real room owners and peer mailboxes, with a two-human Connect Four match alongside 0, 1, 4, or 8 computer-versus-computer matches. Computer rooms used Expert and a 50 ms reaction setting. Each reported computer latency is the elapsed time from a turn opening to its committed move, including reaction delay, queue time, and computation. Human latency is from submission to the room owner's return, excluding browser and network time. Each stage submitted 32 human moves successfully.

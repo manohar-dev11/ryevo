@@ -1,5 +1,7 @@
 # Game engine
 
+The Phase 6.2 modules use the existing owner, actions, seat sequencing, result ranking and window deadlines. Memory Cards preserves the current deadline on the first flip and creates a non-interactive reveal window on a miss. Word Chain skips eliminated seats. Typing Race accepts independent seat progress and batches publication. [Decision record](adr/0014-word-memory-speed-games.md)
+
 ## Roles and model
 
 A room member has a stable member ID, display name, room role, and connection status. The room stores host authority separately. A match has a distinct ID, game key, and a fixed roster keyed by room member ID. Each roster entry tracks connection and forfeiture. Play & Host counts toward player capacity and readiness. Spectate & Host retains room permissions and receives the same game projection as any spectator.

@@ -1,5 +1,7 @@
 # Security architecture
 
+Word Chain uses a local allowlist and bounds input size. Memory Cards projects only visible or claimed faces and keeps a separate public observation history for computers. Typing Race validates offsets and printable batches, measures server time, and excludes implausible progress from ranks. Raw attempts are discarded after scoring. Ordinary browser paste is blocked, but a modified client can simulate plausible typing. [Typing validation](TYPING_RACE.md)
+
 ## Threat model
 
 Protect guest sessions, admission credentials, private game state, room authority, availability, and operational data. Treat browsers, untrusted room members, links posted outside Ryevo, and the public network edge as trust boundaries. Treat the Go server as authoritative and PostgreSQL as a private data store. Review the following before inviting an external cohort.

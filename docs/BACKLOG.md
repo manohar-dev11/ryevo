@@ -1,5 +1,7 @@
 # Ryevo backlog
 
+Phase 6.2 extends RYE-503 to nine games. Its review scope covers Word Chain, Memory Cards, Typing Race, mixed and watched rooms, and per-game computer strategies. Further catalog expansion and the RYEVO flagship require their own milestones.
+
 GitHub Projects is the approved tracker. The IDs below are stable planning identifiers to carry into issue titles and acceptance evidence when an authorized repository is available. P0 is required for the stated milestone. P1 can follow once dependencies land. PRD references link to the [acceptance criteria](PRODUCT_REQUIREMENTS.md#16-acceptance-criteria).
 
 ## Epic RYE-E01 · Workspace and platform foundations

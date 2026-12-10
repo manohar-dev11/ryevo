@@ -1,5 +1,7 @@
 # Testing strategy
 
+Phase 6.2 has module tests, all-difficulty computer completion tests and independent-browser room and practice scenarios in `web/e2e/backbench.spec.ts`. Run `go test ./cmd/... ./internal/...`, `npm run test:e2e` in `web`, and `npm run test:alpha` after building the frontend. The isolated typing-room resource fixture runs with `go test -tags ryevo_computer_load -run TestTypingRoomTraffic -v ./internal/lobby`.
+
 ## Phase 2 verification
 
 The Go tests exercise SQLite guest recovery, concurrent admission, stale and duplicate requests, authority checks, unauthorized WebSocket upgrades, bounded slow-peer delivery, host succession, session expiry, and inactive room cleanup. Set `RYEVO_TEST_POSTGRES_URL` to exercise the same guest storage contract on a disposable PostgreSQL database. Hosted CI supplies that database and runs the Go race detector.

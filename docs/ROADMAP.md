@@ -38,6 +38,10 @@ Versions, ordering, and pilot release gates are proposed. Phase 0 creates the de
 
 - Add a bounded strategy adapter for the three existing games, private practice, host controls, and watched matches. Exit with game and visibility tests, browser evidence, measured contention alongside human play, and review of the isolated feature branch. [Computer-player engine](BOT_ENGINE.md)
 
+## Phase 6.2 · Word, memory and speed games
+
+Deliver three additional games in one nine-game catalog. Phase 6.3 remains a separate milestone. [Phase 6.2 rules](GAME_EXPANSION.md)
+
 ## Phase 6.1 · Game expansion
 
 - Add SOS, Dots and Boxes, and Rock Paper Scissors through the shared game and computer interfaces. Backbench Classics brings these games and Tic-Tac-Toe into a single discovery collection. The six-game catalog is the Phase 6.1 review scope. Later catalog work and Ryevo Originals have separate milestones. [Game expansion](GAME_EXPANSION.md)

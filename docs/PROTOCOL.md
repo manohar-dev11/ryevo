@@ -1,5 +1,7 @@
 # Ryevo protocol v1
 
+The Phase 6.2 view version is 1. Word Chain accepts `{ "word": "apple" }`, Memory Cards accepts `{ "card": 0 }`, and Typing Race accepts `{ "offset": 0, "text": "The " }`. Memory card positions are zero-based row-major. Visible identities and owners are one-based, with zero for a hidden face or unclaimed card. Typing offsets count validated printable ASCII characters. Race snapshots coalesce over 300 ms. Reconnect receives a complete current view. Final individual standings can include `detail` and `unranked`. An unranked participant has rank zero.
+
 Ryevo v1 supports guest identity, private room admission, and recipient-specific lobby and match snapshots over WebSocket. REST and WebSocket adapters share the room application layer. Use HTTPS and WSS in deployed environments and the same browser origin for the app and API.
 
 ## Foundation endpoints
