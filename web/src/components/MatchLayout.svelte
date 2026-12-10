@@ -64,6 +64,14 @@
       intermission: 'intermissionSeconds',
     } as const;
     if (kind === 'countdown') return 3;
+    if (gameKey === 'typing-race' && kind === 'round' && typeof gameOptions?.seconds === 'number')
+      return gameOptions.seconds;
+    if (
+      gameKey === 'memory-cards' &&
+      kind === 'reveal' &&
+      typeof gameOptions?.revealMs === 'number'
+    )
+      return gameOptions.revealMs / 1000;
     if (gameKey === 'rock-paper-scissors') {
       if (kind === 'round' && typeof gameOptions?.choiceSeconds === 'number')
         return gameOptions.choiceSeconds;
@@ -107,11 +115,15 @@
             {clock}
             duration={timerDuration(match.timer.kind)}
             warn={online ? () => playSound('warn') : undefined}
-            label={gameKey === 'rock-paper-scissors'
-              ? { round: 'Time to choose', reveal: 'Showing choices' }[
-                  match.timer.kind as 'round' | 'reveal'
-                ]
-              : undefined}
+            label={gameKey === 'memory-cards' && match.timer.kind === 'reveal'
+              ? 'Showing cards'
+              : gameKey === 'typing-race' && match.timer.kind === 'round'
+                ? 'Race time left'
+                : gameKey === 'rock-paper-scissors'
+                  ? { round: 'Time to choose', reveal: 'Showing choices' }[
+                      match.timer.kind as 'round' | 'reveal'
+                    ]
+                  : undefined}
             warning={gameKey === 'rock-paper-scissors'
               ? 'Five seconds or less to choose.'
               : undefined}

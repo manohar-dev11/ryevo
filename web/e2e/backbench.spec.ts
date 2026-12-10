@@ -1,5 +1,10 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 
+import { readFileSync } from 'node:fs';
+const dictionary = readFileSync(
+  new URL('../../internal/games/wordchain/english.txt', import.meta.url),
+  'utf8',
+).split(/\s+/);
 const gameTitle = 'Rock Paper Scissors';
 
 async function enter(
@@ -251,6 +256,194 @@ test('four seats play both grid games, then two play a private-choice series in 
   }
 });
 
+test('mixed roster completes word, memory and speed games in one persistent room', async ({
+  page: host,
+  browser,
+  baseURL,
+}, info) => {
+  test.setTimeout(240000);
+  const contexts = await Promise.all(
+    [360, 1080].map((width) =>
+      browser.newContext({
+        baseURL,
+        ignoreHTTPSErrors: true,
+        viewport: { width, height: 820 },
+        reducedMotion: 'reduce',
+      }),
+    ),
+  );
+  try {
+    const humans = await Promise.all(contexts.map((c) => c.newPage()));
+    await host.goto('/');
+    await host.getByRole('button', { name: 'Play Online: Word Chain', exact: true }).click();
+    await enter(host, 'Host', 'Create room');
+    const url = host.url(),
+      invite = await host.getByLabel('Invitation link').inputValue(),
+      code = await host.getByLabel('Room code', { exact: true }).inputValue();
+    await host.getByRole('button', { name: 'Switch to spectator', exact: true }).click();
+    await host.getByLabel('Player limit').fill('3');
+    await host.getByLabel('Rounds (Classic and Score Attack)').fill('1');
+    const save = host.getByRole('button', { name: 'Save room settings' });
+    await save.click();
+    for (const [i, page] of humans.entries()) {
+      await page.goto(invite);
+      await enter(page, ['Amber', 'Birch'][i], 'Join room');
+    }
+    await computer(host, 'Fern');
+    await ready(host, ...humans);
+    await host.reload();
+    await expect(
+      host.locator('.match-panel').getByRole('region', { name: 'Word Chain', exact: true }),
+    ).toBeVisible();
+    await screenshot(host, info, 'word-chain-spectator.png');
+    const used = new Set<string>();
+    for (const player of humans) {
+      const field = player.getByLabel('Next word');
+      await expect(field).toBeVisible();
+      const letter = (await player.locator('.prompt strong').innerText()).toLowerCase();
+      const word = dictionary.find((w) => w.length >= 3 && w.startsWith(letter) && !used.has(w));
+      if (!word) throw Error('missing fixture word');
+      used.add(word);
+      await field.fill(word);
+      await field.press('Enter');
+    }
+    await back(host);
+    await host.getByLabel('Game selection').selectOption('memory-cards');
+    await host.getByLabel('Mismatch reveal (milliseconds)').fill('500');
+    await save.click();
+    await ready(host, ...humans);
+    const cards = host.locator('.cards');
+    await expect(cards.getByRole('button')).toHaveCount(16);
+    await humans[0].getByRole('button', { name: 'Card 1, face down', exact: true }).click();
+    await expect(cards.getByRole('button', { name: 'Card 1, face down', exact: true })).toHaveCount(
+      0,
+    );
+    await humans[0].reload();
+    await expect(
+      humans[0].getByRole('button', { name: 'Card 1, face down', exact: true }),
+    ).toHaveCount(0);
+    await noOverflow(humans[0]);
+    await screenshot(humans[0], info, 'memory-mobile.png');
+    const observations = new Map<number, string>();
+    for (let step = 0; step < 200; step++) {
+      if (await host.getByRole('heading', { name: 'Match results' }).isVisible()) break;
+      const labels = await cards
+        .getByRole('button')
+        .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label') ?? ''));
+      const open: number[] = [];
+      const down: number[] = [];
+      labels.forEach((label, i) => {
+        const name = label.split(', ')[1];
+        if (name === 'face down') down.push(i);
+        else if (name) {
+          observations.set(i, name);
+          if (!label.includes('claimed by')) open.push(i);
+        }
+      });
+      for (const page of humans) {
+        const choices = page.locator('.cards button[aria-disabled="false"]');
+        if (!(await choices.count())) continue;
+        const target = open.length
+          ? down.find((i) => observations.get(i) === observations.get(open[0]))
+          : down.find(
+              (i) =>
+                observations.has(i) &&
+                down.some((j) => i !== j && observations.get(i) === observations.get(j)),
+            );
+        const pick = target ?? down.find((i) => !observations.has(i)) ?? down[0];
+        if (pick === undefined) continue;
+        const button = page.getByRole('button', {
+          name: 'Card ' + (pick + 1) + ', face down',
+          exact: true,
+        });
+        if (await button.isEnabled()) {
+          await button.click();
+          await expect(button).toHaveCount(0);
+        }
+        break;
+      }
+      if (open.length === 2)
+        await expect
+          .poll(async () => cards.locator('[data-up="true"]:not(:has(b))').count())
+          .not.toBe(2);
+    }
+    await back(host);
+    await host.getByLabel('Game selection').selectOption('typing-race');
+    await host.getByLabel('Race format').selectOption('2');
+    await host.getByLabel('Time limit (seconds)').fill('15');
+    await save.click();
+    await ready(host, ...humans);
+    const input = humans[0].getByRole('textbox', { name: 'Race input' });
+    await expect(input).toBeVisible();
+    const text = await humans[0].locator('.passage').innerText();
+    await input.pressSequentially(text.slice(0, 6), { delay: 100 });
+    await expect(humans[0].locator('.passage span')).toHaveText(text.slice(0, 6));
+    await expect(host.getByRole('progressbar', { name: 'Amber progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '6',
+    );
+    await humans[0].reload();
+    await expect(humans[0].locator('.passage span')).toHaveText(text.slice(0, 6));
+    await screenshot(host, info, 'typing-race-tracks.png');
+    await expect(host.getByRole('heading', { name: 'Match results' })).toBeVisible({
+      timeout: 20000,
+    });
+    await back(host);
+    for (const key of ['sos', 'trivia']) {
+      await host.getByLabel('Game selection').selectOption(key);
+      await save.click();
+      await ready(host, ...humans);
+      await host.getByRole('button', { name: 'End match', exact: true }).click();
+      await host.getByRole('button', { name: 'End for everyone' }).click();
+      await back(host);
+    }
+    await expect(host.getByLabel('Room code', { exact: true })).toHaveValue(code);
+    await expect(host.getByLabel('Invitation link')).toHaveValue(invite);
+    expect(host.url()).toBe(url);
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+});
+
+for (const game of ['Word Chain', 'Memory Cards', 'Typing Race']) {
+  test('mobile practice accepts input and restores ' + game, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Play vs Computer: ' + game, exact: true }).click();
+    await enter(page, 'Practice Guest', 'Open practice room');
+    if (game === 'Word Chain') {
+      await page.getByLabel('Starting letter').fill('1');
+      await page.getByRole('button', { name: 'Save practice settings' }).click();
+    }
+    await page.getByRole('button', { name: 'Start practice' }).click();
+    const panel = page.locator('.match-panel').getByRole('region', { name: game, exact: true });
+    await expect(panel).toBeVisible();
+    if (game === 'Word Chain') {
+      await panel.getByLabel('Next word').fill('apple');
+      await panel.getByRole('button', { name: 'Play word' }).click();
+      await expect(panel.getByLabel('Recent words')).toContainText('apple');
+    } else if (game === 'Memory Cards') {
+      await panel.getByRole('button', { name: 'Card 1, face down', exact: true }).click();
+      await expect(
+        panel.getByRole('button', { name: 'Card 1, face down', exact: true }),
+      ).toHaveCount(0);
+    } else {
+      const input = panel.getByLabel('Race input');
+      const passage = await panel.locator('.passage').innerText();
+      await input.pressSequentially(passage.slice(0, 12), { delay: 140 });
+      await expect(
+        panel.getByRole('progressbar', { name: 'Practice Guest progress' }),
+      ).toHaveAttribute('aria-valuenow', '12');
+    }
+    await page.reload();
+    await expect(panel).toBeVisible();
+    await noOverflow(page);
+    await page.getByRole('button', { name: 'End match', exact: true }).click();
+    await page.getByRole('button', { name: 'End for everyone' }).click();
+    await page.getByRole('button', { name: 'Rematch', exact: true }).click();
+    await expect(panel).toBeVisible();
+  });
+}
 for (const game of ['SOS', 'Dots and Boxes', gameTitle]) {
   test(`mobile private practice starts ${game}, accepts play, and rematches`, async ({
     browser,

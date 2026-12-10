@@ -55,7 +55,7 @@ test('discovery, preferences and native dialogs reflow in both themes', async ({
   await page.getByLabel('Game category').selectOption('Party Games');
   await expect(page.getByText('No games match your search and category.')).toBeVisible();
   await page.getByRole('button', { name: 'Show all games' }).click();
-  await expect(page.getByRole('article')).toHaveCount(6);
+  await expect(page.getByRole('article')).toHaveCount(9);
   if (process.env.RYEVO_BROWSER_EVIDENCE === '1')
     await page.screenshot({
       path: info.outputPath('polish-mobile-discovery.png'),

@@ -17,6 +17,7 @@ export interface MatchTimer {
 }
 
 export interface Standing {
+  detail?: string;
   memberId: string;
   name: string;
   score: number;
@@ -111,6 +112,7 @@ export function standing(value: unknown): value is Standing {
   return (
     typeof p?.memberId === 'string' &&
     typeof p.name === 'string' &&
+    (p.detail === undefined || typeof p.detail === 'string') &&
     integer(p.score) &&
     integer(p.rank, 0) &&
     (p.team === undefined || integer(p.team, 1)) &&

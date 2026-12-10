@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { gamesIn } from './catalog';
 
-it('includes the six library titles and filters overlapping categories', () => {
+it('includes the nine library titles and filters overlapping categories', () => {
   expect(gamesIn('All games').map((game) => game.title)).toEqual([
     'Tic-Tac-Toe',
     'Four in a Row',
@@ -9,6 +9,9 @@ it('includes the six library titles and filters overlapping categories', () => {
     'SOS',
     'Dots and Boxes',
     'Rock Paper Scissors',
+    'Word Chain',
+    'Memory Cards',
+    'Typing Race',
   ]);
   expect(gamesIn('Board Games').map((game) => game.id)).toEqual([
     'tic-tac-toe',
