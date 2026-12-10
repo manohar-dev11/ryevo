@@ -17,7 +17,7 @@ func TestProductionGameRegistry(t *testing.T) {
 			t.Fatalf("%s computer availability = %v", d.Key, d.ComputerDifficulties)
 		}
 	}
-	if !slices.Equal(keys, []string{"tic-tac-toe", "connect-four", "trivia", "sos", "dots-and-boxes", "rock-paper-scissors"}) {
+	if !slices.Equal(keys, []string{"tic-tac-toe", "connect-four", "trivia", "sos", "dots-and-boxes", "rock-paper-scissors", "word-chain", "memory-cards", "typing-race"}) {
 		t.Fatalf("unexpected production game registrations: %v", keys)
 	}
 	if definitions[2].MaxPlayers != 12 {

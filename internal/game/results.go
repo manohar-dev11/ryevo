@@ -29,8 +29,10 @@ type Finish struct {
 }
 
 type Scores struct {
-	Players map[string]int // Omitted participants have zero points.
-	Teams   []TeamScore    // If supplied, teams partition the immutable roster.
+	Details  map[string]string // Public, game-authored performance summaries.
+	Unranked map[string]bool
+	Players  map[string]int // Omitted participants have zero points.
+	Teams    []TeamScore    // If supplied, teams partition the immutable roster.
 }
 
 type TeamScore struct {
@@ -40,6 +42,8 @@ type TeamScore struct {
 }
 
 type Standing struct {
+	Detail    string `json:"detail,omitempty"`
+	Unranked  bool   `json:"unranked,omitempty"`
 	MemberID  string `json:"memberId"`
 	Name      string `json:"name"`
 	Score     int    `json:"score"`
@@ -105,12 +109,12 @@ func scorePlayers(players []Standing, points map[string]int) {
 	for i := range players {
 		p := &players[i]
 		p.Score = points[p.MemberID]
-		if p.Forfeited {
+		if p.Forfeited || p.Unranked {
 			continue
 		}
 		p.Rank = 1
 		for _, other := range players {
-			if !other.Forfeited && points[other.MemberID] > p.Score {
+			if !other.Forfeited && !other.Unranked && points[other.MemberID] > p.Score {
 				p.Rank++
 			}
 		}
@@ -139,6 +143,11 @@ func (r *Result) score(scores Scores) bool {
 		}
 	}
 	if len(scores.Teams) == 0 {
+		for i := range r.Participants {
+			p := &r.Participants[i]
+			p.Detail = scores.Details[p.MemberID]
+			p.Unranked = scores.Unranked[p.MemberID]
+		}
 		scorePlayers(r.Participants, scores.Players)
 		for _, p := range r.Participants {
 			if p.Rank == 1 && r.Outcome != Draw {

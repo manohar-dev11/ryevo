@@ -243,6 +243,13 @@ func (m *Match) advance(now time.Time, step transition) {
 	m.sequence++
 }
 
+func (m *Match) ProgressInterval() time.Duration {
+	if m.phase != Active {
+		return 0
+	}
+	return m.game.definition.ProgressInterval
+}
+func (m *Match) MinimumComputerDelay() time.Duration { return m.game.definition.MinimumComputerDelay }
 func (m *Match) Cancel(now time.Time) {
 	m.finish(now, Finish{Abandoned, HostCancelled})
 }

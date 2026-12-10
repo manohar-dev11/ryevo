@@ -217,7 +217,7 @@ func (s *state) updateComputers(ctx context.Context, pool *bot.Pool, now time.Ti
 			s.computerTurns[m.id] = work
 			if plan, ok := s.match.PrepareComputer(now, m.id, m.computer.Difficulty); ok {
 				delay := min(bot.MaxDelayMS, m.computer.DelayMS+min(plan.JitterMS, m.computer.DelayMS/4))
-				work.at, work.plan = now.Add(time.Duration(delay)*time.Millisecond), plan
+				work.at, work.plan = now.Add(max(time.Duration(delay)*time.Millisecond, s.match.MinimumComputerDelay())), plan
 				if !turn.Deadline.IsZero() {
 					work.at = earliest(work.at, turn.Deadline.Add(-plan.Time-time.Millisecond))
 				}
