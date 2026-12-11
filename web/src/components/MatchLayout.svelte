@@ -196,6 +196,16 @@
       {#if isHost && !canRematch}<p>Players need to ready up for a rematch.</p>{/if}
     {/if}
   {:else if isHost}
+    {#if gameKey === 'draw-and-guess' && phase === 'active' && match.timer?.kind === 'round'}
+      <button
+        class="room-button"
+        type="button"
+        disabled={!canCommand}
+        onclick={() => send('room.skip_round', { matchId: match.id, windowId: match.windowId })}
+      >
+        Skip drawing round
+      </button>
+    {/if}
     {#if confirmEnd}
       <p>End this match for everyone?</p>
       <div class="room-actions-bar">

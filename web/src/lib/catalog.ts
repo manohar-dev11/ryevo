@@ -9,6 +9,11 @@ import phaseArt0 from '../assets/word-chain.svg';
 import phaseArt1 from '../assets/memory-cards.svg';
 import phaseArt2 from '../assets/typing-race.svg';
 
+import ramuduArt from '../assets/ramudu-sita.svg';
+import strategyArt0 from '../assets/chess.svg';
+import strategyArt1 from '../assets/ludo.svg';
+import strategyArt2 from '../assets/draw-and-guess.svg';
+
 export const categories = [
   'All games',
   'Board Games',
@@ -20,6 +25,7 @@ export const categories = [
   'Competitive Games',
   'Entertainment',
   'Backbench Classics',
+  'Telugu Childhood Games',
   'Ryevo Originals',
 ] as const;
 export type Category = (typeof categories)[number];
@@ -168,6 +174,61 @@ export const games: readonly Game[] = [
     ],
     artwork: phaseArt2,
     icon: 'discs',
+  },
+  {
+    id: 'chess',
+    title: 'Chess',
+    category: 'Board Games',
+    tags: ['Competitive Games'],
+    description:
+      'Play standard chess with authoritative clocks and promotion, draw, and resignation controls.',
+    players: '2 players',
+    artwork: strategyArt0,
+    icon: 'quiz',
+    rules: [
+      'Select a piece and a legal destination. Checkmate wins. Choose a time control or play untimed.',
+    ],
+  },
+  {
+    id: 'ludo',
+    title: 'Ludo',
+    category: 'Board Games',
+    tags: ['Party Games'],
+    description:
+      'Roll the dice, race your tokens around the board, and reach home on an exact roll.',
+    players: '2–4 players',
+    artwork: strategyArt1,
+    icon: 'quiz',
+    rules: [
+      'Roll six to enter. Land on an unprotected opposing token to send it back. Reach home with every token.',
+    ],
+  },
+  {
+    id: 'draw-and-guess',
+    title: 'Draw and Guess',
+    category: 'Party Games',
+    tags: ['Entertainment'],
+    description: 'Draw a secret prompt while your friends race to guess it.',
+    players: '3–12 players',
+    artwork: strategyArt2,
+    icon: 'quiz',
+    rules: ['The drawer sees the prompt. Human guessers score by speed. Computer seats can draw.'],
+  },
+  {
+    id: 'ramudu-sita',
+    title: 'Ramudu Sita',
+    category: 'Backbench Classics',
+    tags: ['Telugu Childhood Games', 'Social Deduction'],
+    searchTerms: 'రాముడు సీత',
+    description: 'Open a folded chit, find Sita, and keep score on a Telugu school notebook.',
+    players: '5–6 players',
+    artwork: ramuduArt,
+    icon: 'quiz',
+    rules: [
+      'Open your private chit. Ramudu chooses who they believe is Sita.',
+      'Ramudu earns 1,000 for a correct guess. Sita earns 1,000 when the guess misses.',
+      'Play five seats with Bharathudu, or six with Sugrivudu. Choose fixed rounds or a cumulative score target.',
+    ],
   },
 ];
 

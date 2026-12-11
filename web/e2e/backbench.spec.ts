@@ -144,7 +144,7 @@ test('four seats play both grid games, then two play a private-choice series in 
     await host.goto('/');
     await host.getByLabel('Game category').selectOption('Backbench Classics');
     await expect(host.getByText('From the last bench to the online world.')).toBeVisible();
-    await expect(host.getByRole('article')).toHaveCount(4);
+    await expect(host.getByRole('article')).toHaveCount(5);
     await host.getByRole('button', { name: 'Play Online: SOS', exact: true }).click();
     await enter(host, 'Host', 'Create room');
 
@@ -405,6 +405,169 @@ test('mixed roster completes word, memory and speed games in one persistent room
   }
 });
 
+test('strategic and childhood games share a room and preserve private chits', async ({
+  page: host,
+  browser,
+  baseURL,
+}, info) => {
+  test.setTimeout(200000);
+  const contexts = await Promise.all(
+    [380, 1040].map((width) =>
+      browser.newContext({ baseURL, ignoreHTTPSErrors: true, viewport: { width, height: 820 } }),
+    ),
+  );
+  try {
+    const humans = await Promise.all(contexts.map((context) => context.newPage()));
+    await host.goto('/');
+    await host.getByRole('button', { name: 'Play Online: Chess', exact: true }).click();
+    await enter(host, 'Host', 'Create room');
+    const invite = await host.getByLabel('Invitation link').inputValue(),
+      url = host.url();
+    await host.getByRole('button', { name: 'Switch to spectator', exact: true }).click();
+    await expect(host.getByText('Spectate & Host', { exact: true })).toBeVisible();
+    const save = host.getByRole('button', { name: 'Save room settings' });
+    await host.getByLabel('First seat color').selectOption('1');
+    await save.click();
+    for (const [i, page] of humans.entries()) {
+      await page.goto(invite);
+      await enter(page, ['Anu', 'Kiran'][i], 'Join room');
+    }
+    await ready(host, ...humans);
+    const board = (page: Page) => page.getByRole('group', { name: 'Chessboard' });
+    for (const [i, [from, to, piece]] of [
+      ['f2', 'f3', 'pawn'],
+      ['e7', 'e5', 'pawn'],
+      ['g2', 'g4', 'pawn'],
+      ['d8', 'h4', 'queen'],
+    ].entries()) {
+      const page = humans[i % 2];
+      await board(page)
+        .getByRole('button', { name: new RegExp('^' + from + ',') })
+        .click();
+      await board(page)
+        .getByRole('button', { name: new RegExp('^' + to + ',') })
+        .click();
+      if (i < 3)
+        await expect(
+          board(host).getByRole('button', {
+            name: to + ', ' + (i % 2 ? 'black ' : 'white ') + piece,
+            exact: true,
+          }),
+        ).toBeVisible();
+    }
+    await expect(host.getByRole('link', { name: 'Export final PGN' })).toBeVisible();
+    await back(host);
+    await host.getByLabel('Game selection').selectOption('ludo');
+    await host.getByLabel('Player limit').fill('4');
+    await save.click();
+    await computer(host, 'Lotus');
+    await computer(host, 'Mango');
+    await ready(host, ...humans);
+    const ludo = humans[0]
+      .locator('.match-panel')
+      .getByRole('region', { name: 'Ludo', exact: true });
+    await expect(ludo.getByRole('button', { name: 'Roll dice' })).toBeEnabled();
+    await ludo.getByRole('button', { name: 'Roll dice' }).click();
+    await screenshot(humans[0], info, 'production-ludo-mobile.png');
+    async function cancel() {
+      await host.getByRole('button', { name: 'End match', exact: true }).click();
+      await host.getByRole('button', { name: 'End for everyone' }).click();
+      await back(host);
+    }
+    await cancel();
+    await host.getByLabel('Game selection').selectOption('draw-and-guess');
+    await save.click();
+    await ready(host, ...humans);
+    const panel = (page: Page) =>
+      page.locator('.match-panel').getByRole('region', { name: 'Draw and Guess', exact: true });
+    const word = await panel(humans[0]).locator('[role=status] strong').innerText();
+    expect(word).toMatch(/^[a-z]+$/);
+    const canvas = panel(humans[0]).locator('canvas');
+    const rect = await canvas.boundingBox();
+    if (!rect) throw Error('canvas unavailable');
+    await humans[0].mouse.move(rect.x + rect.width * 0.25, rect.y + rect.height * 0.25);
+    await humans[0].mouse.down();
+    await humans[0].mouse.move(rect.x + rect.width * 0.75, rect.y + rect.height * 0.75, {
+      steps: 10,
+    });
+    await humans[0].mouse.up();
+    const pixel = () =>
+      panel(humans[1])
+        .locator('canvas')
+        .evaluate(
+          (el) => (el as HTMLCanvasElement).getContext('2d')?.getImageData(300, 300, 1, 1).data[0],
+        );
+    await expect.poll(pixel).toBe(38);
+    await humans[1].reload();
+    await expect.poll(pixel).toBe(38);
+    await panel(humans[1]).getByLabel('Your guess').fill(word);
+    await panel(humans[1]).getByRole('button', { name: 'Guess', exact: true }).click();
+    await expect(panel(host).getByText('The word was')).toBeVisible();
+    await screenshot(host, info, 'production-draw-reveal.png');
+    await cancel();
+    await host.getByLabel('Game selection').selectOption('ramudu-sita');
+    await host.getByLabel('Player limit').fill('6');
+    await host.getByLabel('Notebook language').selectOption('2');
+    await host.getByLabel('Guess time (seconds)').fill('5');
+    await host.getByLabel('Reveal time (milliseconds)').fill('2500');
+    await save.click();
+    await computer(host, 'Neem');
+    await ready(host, ...humans);
+    const notebook = (page: Page) => page.locator('.match-panel .notebook');
+    await notebook(humans[1])
+      .getByRole('button', { name: /Open your chit/ })
+      .click();
+    await expect(notebook(humans[1]).locator('.opened')).toBeVisible();
+    await expect(notebook(host).locator('.opened')).toHaveCount(0);
+    await humans[1].reload();
+    await expect(notebook(humans[1]).locator('.opened')).toBeVisible();
+    await expect(notebook(host).locator('details')).toBeVisible({ timeout: 20000 });
+    await expect(
+      notebook(host).locator('li small').filter({ hasText: 'భరతుడు' }).first(),
+    ).toBeVisible();
+    await expect(notebook(host).getByText('సుగ్రీవుడు', { exact: false })).toHaveCount(0);
+    await screenshot(notebook(host).page(), info, 'production-ramudu-five.png');
+    await host.getByRole('button', { name: 'Return to lobby' }).waitFor({ timeout: 70000 });
+    await back(host);
+    await computer(host, 'Jasmine');
+    await ready(host, ...humans);
+    await expect(
+      notebook(host).locator('li small').filter({ hasText: 'సుగ్రీవుడు' }).first(),
+    ).toBeVisible({ timeout: 20000 });
+    await screenshot(host, info, 'production-ramudu-six.png');
+    await cancel();
+    await expect(host.getByLabel('Invitation link')).toHaveValue(invite);
+    expect(host.url()).toBe(url);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});
+
+for (const title of ['Chess', 'Ludo', 'Draw and Guess', 'Ramudu Sita']) {
+  test('computer practice starts ' + title, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Play vs Computer: ' + title, exact: true }).click();
+    await enter(page, 'Practice Guest', 'Open practice room');
+    await page.getByRole('button', { name: 'Start practice' }).click();
+    const panel = page.locator('.match-panel').getByRole('region', { name: title, exact: true });
+    await expect(panel).toBeVisible();
+    await noOverflow(page);
+    if (title === 'Draw and Guess') {
+      await expect(panel.getByRole('textbox', { name: 'Your guess' })).toBeVisible();
+      await expect
+        .poll(() =>
+          panel
+            .locator('canvas')
+            .evaluate(
+              (el) =>
+                (el as HTMLCanvasElement).getContext('2d')?.getImageData(300, 300, 1, 1).data[0],
+            ),
+        )
+        .toBeGreaterThan(0);
+    }
+  });
+}
 for (const game of ['Word Chain', 'Memory Cards', 'Typing Race']) {
   test('mobile practice accepts input and restores ' + game, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 800 });
