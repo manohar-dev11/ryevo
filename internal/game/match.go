@@ -65,7 +65,7 @@ type Match struct {
 }
 
 func NewMatch(game *Registration, setup MatchSetup) (*Match, error) {
-	if game == nil || setup.ID == "" || setup.RoomID == "" || setup.Countdown < 0 ||
+	if !game.Playable() || setup.ID == "" || setup.RoomID == "" || setup.Countdown < 0 ||
 		len(setup.Players) < game.definition.MinPlayers || len(setup.Players) > game.definition.MaxPlayers {
 		return nil, ErrInput
 	}

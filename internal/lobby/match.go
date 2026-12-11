@@ -108,7 +108,7 @@ func (s *state) manageMatch(cmd Command, now time.Time) error {
 
 func (s *state) start(now time.Time, rematch bool) error {
 	module := s.options.Games.Lookup(s.settings.GameKey)
-	if module == nil {
+	if !module.Playable() {
 		return ErrNoGame
 	}
 	d := module.Definition()

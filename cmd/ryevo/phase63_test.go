@@ -24,7 +24,7 @@ func BenchmarkStrategicOpeningActions(b *testing.B) {
 			if fixture.key == "draw-and-guess" {
 				players[1].Computer = false
 			}
-			m, err := game.NewMatch(productionGames().Lookup(fixture.key), game.MatchSetup{ID: "m", RoomID: "r", Now: now, Players: players})
+			m, err := game.NewMatch(game.MustRegistry(developmentRegistrations()...).Lookup(fixture.key), game.MatchSetup{ID: "m", RoomID: "r", Now: now, Players: players})
 			if err != nil {
 				b.Fatal(err)
 			}

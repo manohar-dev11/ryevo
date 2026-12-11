@@ -18,10 +18,9 @@ import (
 	"ryevo/internal/config"
 	"ryevo/internal/game"
 	"ryevo/internal/games/boards"
-	"ryevo/internal/games/chessgame"
+
 	"ryevo/internal/games/dots"
-	"ryevo/internal/games/drawguess"
-	"ryevo/internal/games/ludo"
+
 	"ryevo/internal/games/memory"
 	"ryevo/internal/games/ramudusita"
 	"ryevo/internal/games/rps"
@@ -81,9 +80,9 @@ func productionRegistrations() []game.Registration {
 		wordchain.Rules{}.Registration(),
 		memory.Rules{}.Registration(),
 		typing.Rules{}.Registration(),
-		chessgame.Rules{}.Registration(),
-		ludo.Rules{}.Registration(),
-		drawguess.Rules{}.Registration(),
+		game.CatalogOnly("chess", "Chess", 2, 2, game.ComingSoon),
+		game.CatalogOnly("ludo", "Ludo", 2, 4, game.ComingSoon),
+		game.CatalogOnly("draw-and-guess", "Draw and Guess", 3, 12, game.ComingSoon),
 		ramudusita.Rules{}.Registration(),
 	}
 }

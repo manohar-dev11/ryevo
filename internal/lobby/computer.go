@@ -25,6 +25,9 @@ var (
 )
 
 func (o Options) computerSettings(gameKey string, settings bot.Settings) (bot.Settings, error) {
+	if module := o.Games.Lookup(gameKey); module != nil && !module.Playable() {
+		return bot.Settings{}, ErrNoGame
+	}
 	if !settings.Difficulty.Valid() {
 		return bot.Settings{}, ErrInvalid
 	}
