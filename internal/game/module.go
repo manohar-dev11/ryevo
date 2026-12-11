@@ -52,6 +52,8 @@ type Definition struct {
 	Options               []IntegerOption  `json:"options,omitempty"`
 	ComputerDifficulties  []bot.Difficulty `json:"computerDifficulties,omitempty"`
 	AllowActiveSpectating bool             `json:"-"`
+	ProgressInterval      time.Duration    `json:"-"`
+	MinimumComputerDelay  time.Duration    `json:"-"`
 }
 
 type Participant struct {

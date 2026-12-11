@@ -1,5 +1,7 @@
 # Computer players and practice
 
+Word Chain selects from indexed legal words. Memory Cards passes a copy of public observations to its strategy. Typing Race uses the shared scheduler with a 650 ms minimum reaction delay. Opening a new action window revokes earlier decisions. [Word strategies](WORD_CHAIN.md) · [Recall limits](MEMORY_CARDS.md) · [Typing profiles](TYPING_RACE.md)
+
 Ryevo runs computer players inside its Go service. Every computer holds a regular game seat, and the shared match engine validates actions, advances timers, and produces results. The existing container and guest store support these features without another runtime service or database change. [Architecture](ARCHITECTURE.md)
 
 ## Play and host

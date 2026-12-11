@@ -391,12 +391,13 @@ func (r *Registry) run(owner *room, s *state) {
 	defer timer.Stop()
 	for s.closeCode == 0 {
 		if s.computerCount != 0 && s.updateComputers(r.ctx, r.computers, r.options.Now()) {
-			s.publish(r.options.Now())
+			s.publishProgress(r.options.Now())
 			continue
 		}
 		timer.Stop()
 		var alarm <-chan time.Time
 		when, _ := s.nextExpiry()
+		when = earliest(when, s.progressDue)
 		if when = earliest(when, s.nextComputerWake()); !when.IsZero() {
 			timer.Reset(when.Sub(r.options.Now()))
 			alarm = timer.C
@@ -418,7 +419,7 @@ func (r *Registry) run(owner *room, s *state) {
 					changed = s.applyComputer(<-owner.decisions, now) || changed
 				}
 				if changed {
-					s.publish(now)
+					s.publishProgress(now)
 				}
 			}
 		case request := <-owner.mailbox:

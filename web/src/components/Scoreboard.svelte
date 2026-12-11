@@ -35,8 +35,8 @@
         {#if player.forfeited}<span>Forfeited</span>{/if}
       </span>
       <span class="score-points">
-        <strong>{player.score}</strong>
-        {player.score === 1 ? singular : unit}
+        {#if player.detail}<span>{player.detail}</span>{:else}<strong>{player.score}</strong>
+          {player.score === 1 ? singular : unit}{/if}
         {#if earned}<span class="score-earned">
             +{earned[player.memberId] ?? 0} this round
           </span>{/if}

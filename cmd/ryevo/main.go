@@ -19,9 +19,12 @@ import (
 	"ryevo/internal/game"
 	"ryevo/internal/games/boards"
 	"ryevo/internal/games/dots"
+	"ryevo/internal/games/memory"
 	"ryevo/internal/games/rps"
 	"ryevo/internal/games/sos"
 	"ryevo/internal/games/trivia"
+	"ryevo/internal/games/typing"
+	"ryevo/internal/games/wordchain"
 	"ryevo/internal/guest"
 	"ryevo/internal/httpapi"
 	"ryevo/internal/lobby"
@@ -71,6 +74,9 @@ func productionRegistrations() []game.Registration {
 		sos.Rules{}.Registration(),
 		dots.Rules{}.Registration(),
 		rps.Rules{}.Registration(),
+		wordchain.Rules{}.Registration(),
+		memory.Rules{}.Registration(),
+		typing.Rules{}.Registration(),
 	}
 }
 

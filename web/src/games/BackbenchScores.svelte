@@ -21,7 +21,11 @@
       <strong>{player.name}</strong>
       {#if player.computer}<span>Computer</span>{/if}
       {#if player.forfeited}<span>Forfeited</span>{/if}
-      <span class="backbench-points">{scores[i]} {scores[i] === 1 ? unit.slice(0, -1) : unit}</span>
+      <span class="backbench-points">
+        {scores[i]}
+        {scores[i] === 1 ? (unit === 'lives' ? 'life' : unit.slice(0, -1)) : unit}
+      </span>
+      {#if unit === 'lives' && scores[i] === 0}<span>Eliminated</span>{/if}
     </li>
   {/each}
 </ul>

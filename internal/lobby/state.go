@@ -70,6 +70,7 @@ func (m *member) remember(id string, digest [32]byte) {
 }
 
 type state struct {
+	progressDue         time.Time
 	owner               *room
 	options             Options
 	settings            Settings
@@ -208,7 +209,11 @@ func (owner *room) Apply(ctx context.Context, who guest.Session, peer *Peer, cmd
 		}
 		m.remember(cmd.RequestID, digest)
 		if s.closeCode == 0 {
-			s.publish(now)
+			if cmd.Type == "game.act" {
+				s.publishProgress(now)
+			} else {
+				s.publish(now)
+			}
 		}
 		s.accept(peer, cmd.RequestID, false)
 		return struct{}{}, nil
@@ -578,12 +583,22 @@ func (s *state) expire(now time.Time) {
 			s.match.PlayerEvent(now, m.id, game.Disconnected)
 		}
 	}
-	if changed || len(disconnected) != 0 {
+	if changed || len(disconnected) != 0 || !s.progressDue.IsZero() && !now.Before(s.progressDue) {
 		s.publish(now)
 	}
 }
 
+func (s *state) publishProgress(now time.Time) {
+	if delay := s.match.ProgressInterval(); delay > 0 {
+		if s.progressDue.IsZero() {
+			s.progressDue = now.Add(delay)
+		}
+		return
+	}
+	s.publish(now)
+}
 func (s *state) publish(now time.Time) {
+	s.progressDue = time.Time{}
 	var first *member
 	for _, m := range s.members {
 		if m.livePeer() && (first == nil || m.order < first.order) {

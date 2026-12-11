@@ -1,4 +1,4 @@
-# Phase 6.1 game expansion
+# Game expansion
 
 The next catalog target is 12 playable games. The three existing games stay on their approved rules and protocol keys. Each additional game should ship with a registered server module, a lazy-loading client view, original artwork, a guide, and independent-browser coverage. [Module development](GAME_DEVELOPER_GUIDE.md)
 
@@ -8,9 +8,9 @@ The next catalog target is 12 playable games. The three existing games stay on t
 4. [SOS](SOS.md), playable in Backbench Classics, Board Games, and Word and Puzzle Games.
 5. [Dots and Boxes](DOTS_AND_BOXES.md), playable in Backbench Classics, Board Games, and Competitive Games.
 6. [Rock Paper Scissors](ROCK_PAPER_SCISSORS.md), playable in Backbench Classics, Party Games, and Competitive Games.
-7. Word Chain, planned in Word and Puzzle Games.
-8. Memory Cards, planned in Card Games.
-9. Typing Race, planned in Competitive Games.
+7. [Word Chain](WORD_CHAIN.md), in Word and Puzzle Games and Competitive Games.
+8. [Memory Cards](MEMORY_CARDS.md), in Memory and Brain Games and Card Games.
+9. [Typing Race](TYPING_RACE.md), in Competitive Games and Word and Puzzle Games.
 10. Chess, planned in Board Games.
 11. Ludo, planned in Board Games.
 12. Draw and Guess, planned in Entertainment.

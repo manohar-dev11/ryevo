@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased · Phase 6.2
+
+- Added Word Chain, Memory Cards and Typing Race for online rooms and computer practice.
+- Added a 2,903-word English dictionary, 104 original typing passages and five card themes.
+- Added batched race progress, public performance summaries and unranked results for implausible pace.
+
 ## Unreleased · Phase 6.1 · Backbench Classics
 
 - Added SOS Classic and Quick, Dots and Boxes, and Rock Paper Scissors with original artwork, shared room hosting, and all four computer difficulties.

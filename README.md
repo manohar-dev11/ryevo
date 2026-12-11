@@ -14,6 +14,8 @@ In practice, select a difficulty and reaction delay, then use **Start practice**
 
 Phase 6.1 adds **Backbench Classics** to discovery. Play [SOS](docs/SOS.md) in Classic or Quick mode, set a rectangular box grid in [Dots and Boxes](docs/DOTS_AND_BOXES.md), or lock simultaneous choices in [Rock Paper Scissors](docs/ROCK_PAPER_SCISSORS.md). All six games support computer opponents.
 
+Phase 6.2 brings the catalog to nine games. Play [Word Chain](docs/WORD_CHAIN.md), [Memory Cards](docs/MEMORY_CARDS.md) or [Typing Race](docs/TYPING_RACE.md) online or against computers. These games share the existing lobby, spectator, cancellation, results and rematch flows.
+
 ## Stack
 
 - Go with `net/http` and [Coder WebSocket](https://github.com/coder/websocket) in a modular monolith and monorepo.

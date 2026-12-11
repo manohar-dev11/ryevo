@@ -23,6 +23,9 @@ const games = new Map<string, Entry>([
   ['connect-four', board],
   ['trivia', { version: 1, load: () => import('./TriviaGame.svelte') }],
   ['sos', { version: 1, load: () => import('./SosGame.svelte') }],
+  ['word-chain', { version: 1, load: () => import('./WordChain.svelte') }],
+  ['memory-cards', { version: 1, load: () => import('./MemoryCards.svelte') }],
+  ['typing-race', { version: 1, load: () => import('./TypingRace.svelte') }],
   ['dots-and-boxes', { version: 1, load: () => import('./DotsGame.svelte') }],
   ['rock-paper-scissors', { version: 1, load: () => import('./RpsGame.svelte') }],
 ]);
@@ -33,7 +36,20 @@ if (import.meta.env.DEV && import.meta.env.MODE === 'e2e') {
   games.set('engine-duel', fixture);
 }
 
+const loaded = new Map<string, Promise<Component<GameViewProps>>>();
 export function loadGameView(key: string, version: number) {
   const entry = games.get(key);
-  if (entry?.version === version) return entry.load().then((module) => module.default);
+  if (entry?.version !== version) return;
+  let view = loaded.get(key);
+  if (!view) {
+    view = entry
+      .load()
+      .then((module) => module.default)
+      .catch((error) => {
+        loaded.delete(key);
+        throw error;
+      });
+    loaded.set(key, view);
+  }
+  return view;
 }

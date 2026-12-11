@@ -5,10 +5,15 @@ import sosArt from '../assets/sos.svg';
 import dotsArt from '../assets/dots-and-boxes.svg';
 import rpsArt from '../assets/rock-paper-scissors.svg';
 
+import phaseArt0 from '../assets/word-chain.svg';
+import phaseArt1 from '../assets/memory-cards.svg';
+import phaseArt2 from '../assets/typing-race.svg';
+
 export const categories = [
   'All games',
   'Board Games',
   'Card Games',
+  'Memory and Brain Games',
   'Party Games',
   'Word and Puzzle Games',
   'Social Deduction',
@@ -126,6 +131,43 @@ export const games: readonly Game[] = [
       'Lock one choice before the deadline. A lone submission wins that round. Two misses or equal choices tie.',
       'Every round counts toward the series limit. The most round wins takes the series.',
     ],
+  },
+  {
+    id: 'word-chain',
+    title: 'Word Chain',
+    category: 'Word and Puzzle Games',
+    tags: ['Competitive Games'],
+    players: '2–12 players',
+    description: 'Link unused words before the turn timer expires.',
+    rules: [
+      'Start with the last letter of the previous word. Survival costs one life for a miss. Score Attack rewards length.',
+    ],
+    artwork: phaseArt0,
+    icon: 'quiz',
+  },
+  {
+    id: 'memory-cards',
+    title: 'Memory Cards',
+    category: 'Memory and Brain Games',
+    tags: ['Card Games'],
+    players: '2–6 players',
+    description: 'Flip two cards and remember where their partners hide.',
+    rules: ['Matching cards earn one point and another turn. The highest scores share the win.'],
+    artwork: phaseArt1,
+    icon: 'tic',
+  },
+  {
+    id: 'typing-race',
+    title: 'Typing Race',
+    category: 'Competitive Games',
+    tags: ['Word and Puzzle Games'],
+    players: '2–12 players',
+    description: 'Race through original passages with live progress and accuracy.',
+    rules: [
+      'Type each highlighted character. Retry mistakes. Sprint ends on the first eligible finish. Standard ranks finishers by time. Timed ranks correct characters then accuracy.',
+    ],
+    artwork: phaseArt2,
+    icon: 'discs',
   },
 ];
 

@@ -96,6 +96,9 @@ jobs:
             web/test-results/**/spectator-*.png
             web/test-results/**/production-*.png
             web/test-results/alpha/**/polish-*.png
+            web/test-results/alpha/**/word-chain-spectator.png
+            web/test-results/alpha/**/memory-mobile.png
+            web/test-results/alpha/**/typing-race-tracks.png
           if-no-files-found: error
 
   container:
@@ -149,7 +152,7 @@ jobs:
           curl --fail --silent "$base/health" | jq -e '.status == "ok"' >/dev/null
           curl --fail --silent "$base/ready" | jq -e '.status == "ready"' >/dev/null
           curl --fail --silent "$base/api/v1/info" | jq -e '.features == {multiplayer: true, alphaAccessRequired: true}' >/dev/null
-          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["connect-four", "dots-and-boxes", "rock-paper-scissors", "sos", "tic-tac-toe", "trivia"]' >/dev/null
+          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["connect-four", "dots-and-boxes", "memory-cards", "rock-paper-scissors", "sos", "tic-tac-toe", "trivia", "typing-race", "word-chain"]' >/dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --header "Origin: $origin" --json '{"displayName":"Fixture"}' "$base/api/v1/guest/sessions")" = 403
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
