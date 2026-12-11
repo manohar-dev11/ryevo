@@ -24,9 +24,7 @@ const games = new Map<string, Entry>([
   ['trivia', { version: 1, load: () => import('./TriviaGame.svelte') }],
   ['sos', { version: 1, load: () => import('./SosGame.svelte') }],
   ['ramudu-sita', { version: 1, load: () => import('./RamuduSita.svelte') }],
-  ['chess', { version: 1, load: () => import('./ChessGame.svelte') }],
-  ['ludo', { version: 1, load: () => import('./LudoGame.svelte') }],
-  ['draw-and-guess', { version: 1, load: () => import('./DrawGuess.svelte') }],
+
   ['word-chain', { version: 1, load: () => import('./WordChain.svelte') }],
   ['memory-cards', { version: 1, load: () => import('./MemoryCards.svelte') }],
   ['typing-race', { version: 1, load: () => import('./TypingRace.svelte') }],
@@ -35,6 +33,9 @@ const games = new Map<string, Entry>([
 ]);
 
 if (import.meta.env.DEV && import.meta.env.MODE === 'e2e') {
+  games.set('chess', { version: 1, load: () => import('./ChessGame.svelte') });
+  games.set('ludo', { version: 1, load: () => import('./LudoGame.svelte') });
+  games.set('draw-and-guess', { version: 1, load: () => import('./DrawGuess.svelte') });
   const fixture = { version: 1, load: () => import('./FixtureGame.svelte') };
   games.set('engine-relay', fixture);
   games.set('engine-duel', fixture);

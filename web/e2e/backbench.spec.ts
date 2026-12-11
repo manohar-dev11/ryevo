@@ -405,7 +405,7 @@ test('mixed roster completes word, memory and speed games in one persistent room
   }
 });
 
-test('strategic and childhood games share a room and preserve private chits', async ({
+test('strategic and childhood games share a room and preserve private chits @development', async ({
   page: host,
   browser,
   baseURL,
@@ -544,29 +544,32 @@ test('strategic and childhood games share a room and preserve private chits', as
 });
 
 for (const title of ['Chess', 'Ludo', 'Draw and Guess', 'Ramudu Sita']) {
-  test('computer practice starts ' + title, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Play vs Computer: ' + title, exact: true }).click();
-    await enter(page, 'Practice Guest', 'Open practice room');
-    await page.getByRole('button', { name: 'Start practice' }).click();
-    const panel = page.locator('.match-panel').getByRole('region', { name: title, exact: true });
-    await expect(panel).toBeVisible();
-    await noOverflow(page);
-    if (title === 'Draw and Guess') {
-      await expect(panel.getByRole('textbox', { name: 'Your guess' })).toBeVisible();
-      await expect
-        .poll(() =>
-          panel
-            .locator('canvas')
-            .evaluate(
-              (el) =>
-                (el as HTMLCanvasElement).getContext('2d')?.getImageData(300, 300, 1, 1).data[0],
-            ),
-        )
-        .toBeGreaterThan(0);
-    }
-  });
+  test(
+    'computer practice starts ' + title + (title === 'Ramudu Sita' ? '' : ' @development'),
+    async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 800 });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Play vs Computer: ' + title, exact: true }).click();
+      await enter(page, 'Practice Guest', 'Open practice room');
+      await page.getByRole('button', { name: 'Start practice' }).click();
+      const panel = page.locator('.match-panel').getByRole('region', { name: title, exact: true });
+      await expect(panel).toBeVisible();
+      await noOverflow(page);
+      if (title === 'Draw and Guess') {
+        await expect(panel.getByRole('textbox', { name: 'Your guess' })).toBeVisible();
+        await expect
+          .poll(() =>
+            panel
+              .locator('canvas')
+              .evaluate(
+                (el) =>
+                  (el as HTMLCanvasElement).getContext('2d')?.getImageData(300, 300, 1, 1).data[0],
+              ),
+          )
+          .toBeGreaterThan(0);
+      }
+    },
+  );
 }
 for (const game of ['Word Chain', 'Memory Cards', 'Typing Race']) {
   test('mobile practice accepts input and restores ' + game, async ({ page }) => {

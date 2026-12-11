@@ -6,6 +6,7 @@ const backend = 'http://127.0.0.1:18080';
 
 export default defineConfig({
   testDir: './e2e',
+  grepInvert: /@release/,
   workers: 1,
   timeout: 45_000,
   use: {

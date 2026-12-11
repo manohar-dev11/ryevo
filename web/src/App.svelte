@@ -73,6 +73,9 @@
   }
 
   function create(gameKey = 'tic-tac-toe', mode: 'create' | 'practice' = 'create') {
+    const selected = liveGames.find((game) => game.key === gameKey);
+    if (!selected?.playable || (mode === 'practice' && !selected.computerDifficulties?.length))
+      return;
     initialGameKey = gameKey;
     entry = mode;
   }
@@ -271,6 +274,20 @@
       />
     </section>
 
+    {#if connection.kind === 'connected' && connection.info.version === '0.2.0-alpha.2'}
+      <details class="release-news">
+        <summary>What’s new in Ryevo — Alpha 2</summary>
+        <p>
+          Ten playable multiplayer games, including seven additions since the original hosted alpha.
+          Try the Backbench Classics collection and Ramudu Sita’s Telugu notebook.
+        </p>
+        <p>
+          Play solo, mix human and computer seats, or host as a spectator. The mobile layouts,
+          keyboard controls, and reconnection flows work in the same private room.
+        </p>
+        <p>Chess, Ludo, and Draw and Guess are coming soon.</p>
+      </details>
+    {/if}
     <section class="discover" id="discover" aria-labelledby="discover-title">
       <div class="discover-heading">
         <h2 id="discover-title">Discover games</h2>
@@ -326,7 +343,7 @@
               <GameCard
                 {game}
                 playable={multiplayer && !!availability?.playable}
-                upcoming={multiplayer && liveGames.length > 0 && !availability?.playable}
+                availability={availability?.availability}
                 play={() => create(game.id)}
                 practice={multiplayer &&
                 availability?.playable &&

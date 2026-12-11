@@ -151,8 +151,12 @@ jobs:
           wait_healthy
           curl --fail --silent "$base/health" | jq -e '.status == "ok"' >/dev/null
           curl --fail --silent "$base/ready" | jq -e '.status == "ready"' >/dev/null
-          curl --fail --silent "$base/api/v1/info" | jq -e '.features == {multiplayer: true, alphaAccessRequired: true}' >/dev/null
-          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["chess", "connect-four", "dots-and-boxes", "draw-and-guess", "ludo", "memory-cards", "ramudu-sita", "rock-paper-scissors", "sos", "tic-tac-toe", "trivia", "typing-race", "word-chain"]' >/dev/null
+          curl --fail --silent "$base/api/v1/info" | jq -e '.version == "0.2.0-alpha.2" and .features == {multiplayer: true, alphaAccessRequired: true}' >/dev/null
+          curl --fail --silent "$base/api/v1/games" | jq -e '
+            ([.[] | select(.playable and .availability == "available") | .key] | sort) ==
+              ["connect-four", "dots-and-boxes", "memory-cards", "ramudu-sita", "rock-paper-scissors", "sos", "tic-tac-toe", "trivia", "typing-race", "word-chain"]
+            and ([.[] | select(.availability == "coming_soon" and (.playable | not)) | .key] | sort) ==
+              ["chess", "draw-and-guess", "ludo"] and length == 13' >/dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --header "Origin: $origin" --json '{"displayName":"Fixture"}' "$base/api/v1/guest/sessions")" = 403
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
@@ -165,6 +169,12 @@ jobs:
           curl --fail --silent --header "Cookie: $cookie" --header "Origin: $origin" \
             --header 'Idempotency-Key: ci-alpha-room' --json '{"gameKey":"tic-tac-toe","hostMode":"play"}' \
             "$base/api/v1/rooms" | jq -e --arg origin "$origin" '.invitation.inviteUrl | startswith($origin + "/join#invite=")' >/dev/null
+          for game in chess ludo draw-and-guess; do
+            curl --silent --header "Cookie: $cookie" --header "Origin: $origin" \
+              --header "Idempotency-Key: blocked-$game" \
+              --json "$(jq -nc --arg key "$game" '{gameKey:$key,hostMode:"play",practice:{difficulty:"easy"}}')" \
+              "$base/api/v1/rooms" | jq -e '.error.code == "GAME_UNAVAILABLE"' >/dev/null
+          done
           docker restart "$container" >/dev/null
           wait_healthy
           test "$(curl --fail --silent --header "Cookie: $cookie" "$base/api/v1/guest/session")" = "$guest"
