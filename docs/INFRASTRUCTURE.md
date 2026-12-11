@@ -1,5 +1,7 @@
 # Infrastructure and operations
 
+Phase 6.3 uses the existing Go, SQLite and PostgreSQL topology. Chess uses the bounded shared worker pool. The release image carries its upstream license notice and requires no external engine process, new service, or database migration. The local drawing and font assets add no external runtime requests.
+
 ## Local development on Windows with 8 GB RAM
 
 The ₹0 Phase 1 development path runs one native Go process, one Vite process, and a browser. Vite proxies the REST API and probes to Go on loopback. The foundation has no database or external service dependency. SQLite and WebSocket traffic arrive with rooms. Keep SQLite data outside the tracked tree or in an ignored local data path, and use test-only databases for automated tests. Docker is the deployment format. Native day-to-day development avoids running a container VM alongside the editor and browser. [Windows setup commands](../README.md#run-locally-on-windows) · [Docker Desktop on Windows](https://docs.docker.com/desktop/setup/install/windows-install/)

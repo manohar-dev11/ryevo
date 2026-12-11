@@ -1,5 +1,13 @@
 # Performance and verification
 
+## Phase 6.3 measurements
+
+A synthetic canvas at the 1,800-point cap encoded to 15,596 bytes as a drawing-only projection. One local sample under concurrent test load measured 5.57 ms and 17,670 allocated bytes per marshal. The fixture used three-digit coordinates and excludes the room envelope and transport overhead.
+
+On Windows amd64 with an Intel Core i5-13450HX, the opening Expert decision benchmark measured 1.22 ms and 323,135 allocated bytes for Chess, 2.43 μs and 528 bytes for Ludo, 4.04 μs and 856 bytes for Draw and Guess, and 2.63 μs and 1,081 bytes for Ramudu Sita. Full opening match-view JSON measured 702, 722, 659 and 831 bytes respectively. These views exclude WebSocket and room-envelope overhead.
+
+The chess benchmark uses a single opening position. Search work is bounded by 256 visits for Expert and an eight-millisecond deadline in the worker pool, with a legal fallback. The Vite builds lazy-load each of the four new game views. Run `go test ./cmd/ryevo -run '^$' -bench BenchmarkStrategicOpeningActions -benchmem` to reproduce.
+
 ## Phase 6.2 measurements
 
 Local Windows amd64, Intel Core i5-13450HX. Go benchmark means include 0.915 ms and 398,834 allocated bytes for building the English index, and 19.50 ns without allocation for a known-word lookup. Marshaling an unopened 6×8 Memory Cards projection took 4.68 μs, with 299 JSON bytes. Applying and validating an eight-character typing batch took 66.59 ns without allocation, about 15 million batches/s in the isolated rules benchmark.

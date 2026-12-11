@@ -1,5 +1,7 @@
 # Security architecture
 
+Phase 6.3 limits role and word access to the authorized recipient and reveal phase. Spectating hosts may skip an active drawing round without seeing the hidden answer. Drawing paths are bounded and validated. User-supplied candidate lists and role claims require host oversight.
+
 Word Chain uses a local allowlist and bounds input size. Memory Cards projects only visible or claimed faces and keeps a separate public observation history for computers. Typing Race validates offsets and printable batches, measures server time, and excludes implausible progress from ranks. Raw attempts are discarded after scoring. Ordinary browser paste is blocked, but a modified client can simulate plausible typing. [Typing validation](TYPING_RACE.md)
 
 ## Threat model
