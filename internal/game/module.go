@@ -43,7 +43,16 @@ type IntegerChoice struct {
 	Label string `json:"label"`
 }
 
+type TextOption struct {
+	Key      string `json:"key"`
+	Label    string `json:"label"`
+	MaxBytes int    `json:"maxBytes"`
+}
+
 type Definition struct {
+	TextOption            *TextOption      `json:"textOption,omitempty"`
+	MinHumanPlayers       int              `json:"minHumanPlayers,omitempty"`
+	AllowHostRoundSkip    bool             `json:"-"`
 	Key                   string           `json:"key"`
 	Name                  string           `json:"name"`
 	MinPlayers            int              `json:"minPlayers"`
@@ -100,6 +109,7 @@ type EventKind string
 
 const (
 	Timeout      EventKind = "timeout"
+	HostSkipped  EventKind = "host_skipped"
 	Connected    EventKind = "connected"
 	Disconnected EventKind = "disconnected"
 	Departed     EventKind = "departed"
@@ -201,7 +211,7 @@ func NewRegistry(entries ...Registration) (*Registry, error) {
 		d := entry.definition
 		if entry.start == nil || !keyPattern.MatchString(d.Key) || d.Name == "" || len(d.Name) > 80 ||
 			d.MinPlayers < 1 || d.MaxPlayers < d.MinPlayers || d.MaxPlayers > MaxPlayers || d.ViewVersion < 1 ||
-			len(d.Options) > 8 || registry.entries[d.Key] != nil {
+			len(d.Options) > 16 || registry.entries[d.Key] != nil {
 			return nil, errors.New("invalid or duplicate game registration")
 		}
 		var levels []bot.Difficulty
@@ -229,6 +239,15 @@ func NewRegistry(entries ...Registration) (*Registry, error) {
 			if !option.validChoices() {
 				return nil, errors.New("invalid game option choices")
 			}
+		}
+		if o := d.TextOption; o != nil {
+			if !optionPattern.MatchString(o.Key) || seen[o.Key] || o.Label == "" || len(o.Label) > 80 || o.MaxBytes < 1 || o.MaxBytes > MaxSettingsBytes {
+				return nil, errors.New("invalid text game option")
+			}
+			entry.definition.TextOption = new(*o)
+		}
+		if d.MinHumanPlayers < 0 || d.MinHumanPlayers > d.MinPlayers {
+			return nil, errors.New("invalid human player minimum")
 		}
 		entry.definition.Options = cloneOptions(d.Options)
 		registry.entries[d.Key] = &entry
@@ -266,6 +285,9 @@ func (r *Registry) Definitions() []Definition {
 func (r *Registration) Definition() Definition {
 	value := r.definition
 	value.Options = cloneOptions(value.Options)
+	if value.TextOption != nil {
+		value.TextOption = new(*value.TextOption)
+	}
 	value.ComputerDifficulties = slices.Clone(value.ComputerDifficulties)
 	return value
 }
