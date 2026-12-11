@@ -1,5 +1,7 @@
 # Game engine
 
+Alpha 2 registers Chess, Ludo, and Draw and Guess as catalog-only entries. The match engine requires an available executable registration before it can create a match. [Availability ADR](adr/0016-alpha-2-game-availability.md)
+
 Phase 6.3 adds server clocks, token paths, bounded drawing and private roles through the existing owner. The owner checks host authority and the current window for drawing skips. [Decision record](adr/0015-strategic-and-childhood-games.md)
 
 The Phase 6.2 modules use the existing owner, actions, seat sequencing, result ranking and window deadlines. Memory Cards preserves the current deadline on the first flip and creates a non-interactive reveal window on a miss. Word Chain skips eliminated seats. Typing Race accepts independent seat progress and batches publication. [Decision record](adr/0014-word-memory-speed-games.md)

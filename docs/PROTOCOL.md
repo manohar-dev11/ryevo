@@ -1,5 +1,7 @@
 # Ryevo protocol v1
 
+The catalog publishes `availability` as `available`, `coming_soon`, or `disabled`. Only available entries are playable. Room creation, lobby settings and selection, computer configuration, and match start reject catalog-only entries with `GAME_UNAVAILABLE`. See the [availability decision](adr/0016-alpha-2-game-availability.md).
+
 Phase 6.3 view version 1 adds `chess` actions `{move}` (UCI) or `{control}`, `ludo` actions `{roll:true}` or `{token}`, `draw-and-guess` actions `{stroke}`, `{tool}` or `{guess}`, and `ramudu-sita` actions `{open:true}`, `{claim}` or `{guess}`. Ludo tokens are zero-based. Drawing coordinates are paired integers in 0–1,000. The optional `textOption` catalog descriptor defines the bounded draw candidate-list field. Only the host can send `room.skip_round` with the current `matchId` and `windowId`. Chess results can include `pgn`.
 
 The Phase 6.2 view version is 1. Word Chain accepts `{ "word": "apple" }`, Memory Cards accepts `{ "card": 0 }`, and Typing Race accepts `{ "offset": 0, "text": "The " }`. Memory card positions are zero-based row-major. Visible identities and owners are one-based, with zero for a hidden face or unclaimed card. Typing offsets count validated printable ASCII characters. Race snapshots coalesce over 300 ms. Reconnect receives a complete current view. Final individual standings can include `detail` and `unranked`. An unranked participant has rank zero.

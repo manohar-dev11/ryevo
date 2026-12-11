@@ -1,5 +1,7 @@
 # Performance and verification
 
+Alpha 2 excludes the upcoming game rule modules from the server build and their views from the production frontend. All the approved game views remain lazy-loaded. The release scope retains the existing bounded room, timer and computer worker topology.
+
 ## Phase 6.3 measurements
 
 A synthetic canvas at the 1,800-point cap encoded to 15,596 bytes as a drawing-only projection. One local sample under concurrent test load measured 5.57 ms and 17,670 allocated bytes per marshal. The fixture used three-digit coordinates and excludes the room envelope and transport overhead.

@@ -50,6 +50,14 @@ Word Chain, Memory Cards, and Typing Race brought the catalog to nine games. [Ph
 
 Alpha 2 targets thirteen playable games. Add Chess, Ludo, Draw and Guess, and Ramudu Sita in the shared room. [Expansion and rules](GAME_EXPANSION.md)
 
+## Phase 6.4 · Alpha 2 release preparation
+
+Verify ten available games, three Coming Soon entries and release readiness. [Release and rollback](ALPHA_2_RELEASE.md)
+
+## Phase 6.5 · Game Completion and Refinement
+
+Complete and verify Chess, Ludo and Draw and Guess before enabling each title. [Acceptance backlog](PHASE_6_5.md)
+
 ## Ryevo Originals · Design and playtesting
 
 - Schedule rules research, a competitor review, reusable prototypes, and moderated playtests as a separate milestone before approving RYEVO implementation. Review seat roles and spectator visibility, and use prototype evidence to choose an initial mode and computer-player scope. [Exploratory concept](RYEVO_ORIGINALS.md)

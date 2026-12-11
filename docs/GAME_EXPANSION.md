@@ -1,6 +1,6 @@
 # Game expansion
 
-The Alpha 2 catalog target is 13 playable games. Each addition has a registered server module, a lazy-loading client view, original artwork, a guide, and independent-browser coverage. [Module development](GAME_DEVELOPER_GUIDE.md)
+Alpha 2 has ten available titles and three Coming Soon entries. Upcoming modules remain available in isolated development fixtures. [Release scope](ALPHA_2_RELEASE.md) · [Module development](GAME_DEVELOPER_GUIDE.md)
 
 1. Tic-Tac-Toe, playable.
 2. Four in a Row, playable with the `connect-four` protocol key.
@@ -11,10 +11,10 @@ The Alpha 2 catalog target is 13 playable games. Each addition has a registered 
 7. [Word Chain](WORD_CHAIN.md), in Word and Puzzle Games and Competitive Games.
 8. [Memory Cards](MEMORY_CARDS.md), in Memory and Brain Games and Card Games.
 9. [Typing Race](TYPING_RACE.md), in Competitive Games and Word and Puzzle Games.
-10. [Chess](CHESS.md), in Board Games and Competitive Games.
-11. [Ludo](LUDO.md), in Board Games and Party Games.
-12. [Draw and Guess](DRAW_AND_GUESS.md), in Party Games and Entertainment.
-13. [Ramudu Sita](RAMUDU_SITA.md), in Backbench Classics and Telugu Childhood Games.
+10. [Ramudu Sita](RAMUDU_SITA.md), available in Backbench Classics and Telugu Childhood Games.
+11. [Chess](CHESS.md), Coming Soon in Board Games and Competitive Games.
+12. [Ludo](LUDO.md), Coming Soon in Board Games and Party Games.
+13. [Draw and Guess](DRAW_AND_GUESS.md), Coming Soon in Party Games and Entertainment.
 
 **Backbench Classics** · From the last bench to the online world.
 
