@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Phase 6.3
+
+- Added Chess, Ludo, Draw and Guess, and the traditional Telugu paper-chit game Ramudu Sita.
+- Added chess clocks and PGN, server-generated Ludo dice, bounded drawing strokes with host skips, and bilingual notebooks with configurable cumulative scoring.
+
 ## Unreleased · Phase 6.2
 
 - Added Word Chain, Memory Cards and Typing Race for online rooms and computer practice.

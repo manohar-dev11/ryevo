@@ -52,6 +52,7 @@ export interface MatchResult {
     | 'engine_error';
   startedAt: string;
   endedAt: string;
+  pgn?: string;
   practice?: boolean;
 }
 
@@ -156,6 +157,7 @@ function result(
       r.reason !== 'engine_error') ||
     !instant(r.startedAt) ||
     !instant(r.endedAt) ||
+    (r.pgn !== undefined && (typeof r.pgn !== 'string' || r.pgn.length > 12288)) ||
     (r.practice !== undefined && typeof r.practice !== 'boolean')
   )
     return undefined;
@@ -171,6 +173,7 @@ function result(
     reason: r.reason,
     startedAt: r.startedAt,
     endedAt: r.endedAt,
+    ...(typeof r.pgn === 'string' ? { pgn: r.pgn } : {}),
     ...(r.practice !== undefined ? { practice: r.practice } : {}),
   };
 }

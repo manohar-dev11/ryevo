@@ -38,8 +38,11 @@ GitHub Projects is the approved tracker. The IDs below are stable planning ident
 
 ## Epic RYE-E05 · Computer players and game expansion
 
+- **RYE-506 · Phase 6.3.** Verify Chess, Ludo, Draw and Guess, and Ramudu Sita, including both Telugu role presets and hidden chits. [Ramudu Sita rules](RAMUDU_SITA.md)
+- **Future Telugu childhood games.** Research Ashta Chamma, Vaikuntapali, Daadi, Hand Cricket, Name, Place, Animal, Thing, and other local variants before adding them to the release scope.
+
 - **RYE-501 · P0 · Deliver SOS in Phase 6.1.** Verify 2–4 players, configurable board dimensions and timers, all scoring directions, multiple lines per move, extra turns, server results, rematches, themes, and a responsive spectator view. [SOS rules](SOS.md)
 - **RYE-502 · P0 · Deliver Phase 5.5 computer players and private practice.** Verify immutable seat-scoped input, cancellation, four difficulty levels in the three current games, stale-result rejection, spectating hosts, and browser practice and rematches. [Computer-player engine](BOT_ENGINE.md)
-- **RYE-503 · P1 · Validate the 12-game catalog.** Deliver the remaining titles in the approved release order. Each requires a registered server module, a lazy view, role/privacy tests, mobile play, and content and operational review. [Game expansion](GAME_EXPANSION.md)
+- **RYE-503 · P1 · Validate the 13-game Alpha 2 catalog.** Each title requires a registered server module, a lazy view, role and privacy tests, mobile play, and content and operational review. [Game expansion](GAME_EXPANSION.md)
 - **RYE-504 · P1 · Explore the RYEVO flagship concept.** Complete separate research, rules design, a prototype, and playtests before approving implementation. [Ryevo Originals](RYEVO_ORIGINALS.md)
 - **RYE-505 · Phase 6.1 · Deliver Backbench Classics.** Add [Dots and Boxes](DOTS_AND_BOXES.md) and [Rock Paper Scissors](ROCK_PAPER_SCISSORS.md) alongside RYE-501. Verify double-box claims, simultaneous private choices, mixed and watched games, and persistent-room switching across the six-game catalog. [Game expansion](GAME_EXPANSION.md)

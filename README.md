@@ -16,6 +16,8 @@ Phase 6.1 adds **Backbench Classics** to discovery. Play [SOS](docs/SOS.md) in C
 
 Phase 6.2 brings the catalog to nine games. Play [Word Chain](docs/WORD_CHAIN.md), [Memory Cards](docs/MEMORY_CARDS.md) or [Typing Race](docs/TYPING_RACE.md) online or against computers. These games share the existing lobby, spectator, cancellation, results and rematch flows.
 
+Phase 6.3 targets thirteen games for Alpha 2. It adds [Chess](docs/CHESS.md), [Ludo](docs/LUDO.md), [Draw and Guess](docs/DRAW_AND_GUESS.md), and [Ramudu Sita](docs/RAMUDU_SITA.md).
+
 ## Stack
 
 - Go with `net/http` and [Coder WebSocket](https://github.com/coder/websocket) in a modular monolith and monorepo.

@@ -5,7 +5,7 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM golang:1.26-alpine AS backend
+FROM golang:1.26.12-alpine AS backend
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -16,6 +16,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ryevo ./cmd/ryevo
 FROM scratch
 WORKDIR /app
 COPY --from=backend /out/ryevo /app/ryevo
+COPY --from=backend /src/internal/games/chessgame/LICENSE.chess /app/licenses/chess.txt
 COPY --from=backend /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=frontend /src/web/dist/ /app/web/
 ENV RYEVO_ENV=production \

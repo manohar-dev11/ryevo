@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"ryevo/internal/game"
@@ -67,7 +68,8 @@ func (s *state) manageMatch(cmd Command, now time.Time) error {
 		return s.start(now, false)
 	}
 	input, err := payload[struct {
-		MatchID string `json:"matchId"`
+		MatchID  string `json:"matchId"`
+		WindowID uint64 `json:"windowId,omitempty"`
 	}](cmd)
 	if err != nil || input.MatchID == "" {
 		return ErrInvalid
@@ -77,6 +79,13 @@ func (s *state) manageMatch(cmd Command, now time.Time) error {
 	}
 	phase := s.match.Phase()
 	switch cmd.Type {
+	case "room.skip_round":
+		if s.match.View(now, "").WindowID != input.WindowID {
+			return ErrStaleAction
+		}
+		if s.match.SkipRound(now) != nil {
+			return ErrPhase
+		}
 	case "room.end_match":
 		if phase == game.Results {
 			return ErrPhase
@@ -116,7 +125,8 @@ func (s *state) start(now time.Time, rematch bool) error {
 		}
 		players = append(players, game.Participant{MemberID: m.id, Name: m.name(), Connected: true, Computer: m.computer != nil})
 	}
-	if len(players) < d.MinPlayers || len(players) > min(s.settings.PlayerLimit, d.MaxPlayers) {
+	if len(players) < d.MinPlayers || len(players) > min(s.settings.PlayerLimit, d.MaxPlayers) ||
+		len(slices.DeleteFunc(slices.Clone(players), func(p game.Participant) bool { return p.Computer })) < d.MinHumanPlayers {
 		return ErrRoster
 	}
 	gameKey := s.settings.GameKey

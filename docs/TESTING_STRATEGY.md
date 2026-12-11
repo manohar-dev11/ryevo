@@ -1,5 +1,7 @@
 # Testing strategy
 
+Phase 6.3 adds regression tests for chess openings and exceptional moves, dice entry and capture, drawing roles and stroke bounds, and five- and six-seat traditional scoring. The independent-context scenarios in `web/e2e/backbench.spec.ts` cover persistent-room switching, spectator views and recovery.
+
 Phase 6.2 has module tests, all-difficulty computer completion tests and independent-browser room and practice scenarios in `web/e2e/backbench.spec.ts`. Run `go test ./cmd/... ./internal/...`, `npm run test:e2e` in `web`, and `npm run test:alpha` after building the frontend. The isolated typing-room resource fixture runs with `go test -tags ryevo_computer_load -run TestTypingRoomTraffic -v ./internal/lobby`.
 
 ## Phase 2 verification

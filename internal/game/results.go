@@ -29,6 +29,7 @@ type Finish struct {
 }
 
 type Scores struct {
+	PGN      string
 	Details  map[string]string // Public, game-authored performance summaries.
 	Unranked map[string]bool
 	Players  map[string]int // Omitted participants have zero points.
@@ -60,6 +61,7 @@ type TeamStanding struct {
 }
 
 type Result struct {
+	PGN          string         `json:"pgn,omitempty"`
 	MatchID      string         `json:"matchId"`
 	RoomID       string         `json:"roomId"`
 	GameID       string         `json:"gameId"`
@@ -134,6 +136,10 @@ func validFinish(end Finish) bool {
 }
 
 func (r *Result) score(scores Scores) bool {
+	if len(scores.PGN) > 12<<10 {
+		return false
+	}
+	r.PGN = scores.PGN
 	if len(scores.Players) > len(r.Participants) || len(scores.Teams) > len(r.Participants) {
 		return false
 	}

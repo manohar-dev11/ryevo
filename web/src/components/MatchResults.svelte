@@ -14,7 +14,7 @@
     forfeit: 'A player forfeited their seat.',
     match_timeout: 'The match reached its time limit.',
     host_cancelled: 'The host ended the match.',
-    roster_changed: 'A player left before the match started.',
+    roster_changed: 'The required roster changed.',
     all_players_left: 'The match ran out of eligible players.',
     engine_error: 'The game could not continue.',
   };
@@ -63,6 +63,13 @@
       {/each}
     </ol>
   {/if}
+  {#if result.pgn}<a
+      class="room-button"
+      download="ryevo-chess.pgn"
+      href={'data:application/x-chess-pgn;charset=utf-8,' + encodeURIComponent(result.pgn)}
+    >
+      Export final PGN
+    </a>{/if}
   <h3>Player scores</h3>
   <Scoreboard
     {standings}

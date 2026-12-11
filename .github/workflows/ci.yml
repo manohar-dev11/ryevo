@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.26.x'
+          go-version: '1.26.12'
           cache: false
       - name: Check Go formatting
         run: |
@@ -76,7 +76,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.26.x'
+          go-version: '1.26.12'
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
@@ -152,7 +152,7 @@ jobs:
           curl --fail --silent "$base/health" | jq -e '.status == "ok"' >/dev/null
           curl --fail --silent "$base/ready" | jq -e '.status == "ready"' >/dev/null
           curl --fail --silent "$base/api/v1/info" | jq -e '.features == {multiplayer: true, alphaAccessRequired: true}' >/dev/null
-          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["connect-four", "dots-and-boxes", "memory-cards", "rock-paper-scissors", "sos", "tic-tac-toe", "trivia", "typing-race", "word-chain"]' >/dev/null
+          curl --fail --silent "$base/api/v1/games" | jq -e '[.[] | select(.playable) | .key] | sort == ["chess", "connect-four", "dots-and-boxes", "draw-and-guess", "ludo", "memory-cards", "ramudu-sita", "rock-paper-scissors", "sos", "tic-tac-toe", "trivia", "typing-race", "word-chain"]' >/dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \
             --header "Origin: $origin" --json '{"displayName":"Fixture"}' "$base/api/v1/guest/sessions")" = 403
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' \

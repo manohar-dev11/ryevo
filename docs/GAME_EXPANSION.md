@@ -1,6 +1,6 @@
 # Game expansion
 
-The next catalog target is 12 playable games. The three existing games stay on their approved rules and protocol keys. Each additional game should ship with a registered server module, a lazy-loading client view, original artwork, a guide, and independent-browser coverage. [Module development](GAME_DEVELOPER_GUIDE.md)
+The Alpha 2 catalog target is 13 playable games. Each addition has a registered server module, a lazy-loading client view, original artwork, a guide, and independent-browser coverage. [Module development](GAME_DEVELOPER_GUIDE.md)
 
 1. Tic-Tac-Toe, playable.
 2. Four in a Row, playable with the `connect-four` protocol key.
@@ -11,13 +11,14 @@ The next catalog target is 12 playable games. The three existing games stay on t
 7. [Word Chain](WORD_CHAIN.md), in Word and Puzzle Games and Competitive Games.
 8. [Memory Cards](MEMORY_CARDS.md), in Memory and Brain Games and Card Games.
 9. [Typing Race](TYPING_RACE.md), in Competitive Games and Word and Puzzle Games.
-10. Chess, planned in Board Games.
-11. Ludo, planned in Board Games.
-12. Draw and Guess, planned in Entertainment.
+10. [Chess](CHESS.md), in Board Games and Competitive Games.
+11. [Ludo](LUDO.md), in Board Games and Party Games.
+12. [Draw and Guess](DRAW_AND_GUESS.md), in Party Games and Entertainment.
+13. [Ramudu Sita](RAMUDU_SITA.md), in Backbench Classics and Telugu Childhood Games.
 
 **Backbench Classics** · From the last bench to the online world.
 
-The collection includes SOS, Dots and Boxes, Tic-Tac-Toe, and Rock Paper Scissors. Discovery categories share a single game entry, its guide, and the live server availability used by online and practice actions.
+The collection includes SOS, Dots and Boxes, Tic-Tac-Toe, Rock Paper Scissors, and Ramudu Sita. Discovery categories share each game’s guide and server availability for online and practice actions.
 
 ## SOS rules and acceptance
 

@@ -21,6 +21,7 @@
   } = $props();
 
   let gameKey = $state('');
+  let textOption = $state('');
   let playerLimit = $state<number | undefined>();
   let spectatorLimit = $state<number | undefined>();
   let gameValues = $state<Record<string, number | undefined>>({});
@@ -56,6 +57,8 @@
     playerLimit = savedPlayerLimit;
     spectatorLimit = savedSpectatorLimit;
     const values = JSON.parse(savedOptions) as Record<string, unknown>;
+    const field = games.find((game) => game.key === savedGame)?.textOption;
+    textOption = field && typeof values[field.key] === 'string' ? String(values[field.key]) : '';
     gameValues = Object.fromEntries(
       Object.entries(values).filter(
         (entry): entry is [string, number] => typeof entry[1] === 'number',
@@ -93,6 +96,10 @@
     spectatorLimit = Math.min(roomCapacity - playerLimit, Math.max(spectatorLimit ?? 8, watching));
     const values =
       selected === savedGame ? (JSON.parse(savedOptions) as Record<string, unknown>) : {};
+    textOption =
+      game?.textOption && typeof values[game.textOption.key] === 'string'
+        ? String(values[game.textOption.key])
+        : '';
     gameValues = Object.fromEntries(
       (game?.options ?? []).map((option) => {
         const value = values[option.key];
@@ -115,6 +122,7 @@
       if (value === undefined) return;
       gameOptions[option.key] = value;
     }
+    if (selected?.textOption) gameOptions[selected.textOption.key] = textOption;
     onSave({
       gameKey,
       playerLimit,
@@ -206,6 +214,11 @@
         <p>{playerIds.length} playing · {watching} watching</p>
         {#if !fits}<p>Choose a roster that fits both seat limits.</p>{/if}
       </fieldset>{/if}
+    {#if selected?.textOption}<label>
+        {selected.textOption.label}<textarea
+          bind:value={textOption}
+          maxlength={selected.textOption.maxBytes}></textarea>
+      </label>{/if}
     <button class="room-button primary" type="submit" disabled={!fits}>
       {practice ? 'Save practice settings' : 'Save room settings'}
     </button>

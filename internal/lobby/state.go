@@ -282,7 +282,7 @@ func (s *state) apply(m *member, cmd Command, now time.Time) error {
 			return ErrForbidden
 		}
 		return s.manageComputer(cmd, now)
-	case "room.start_match", "room.end_match", "room.return_to_lobby", "room.rematch":
+	case "room.start_match", "room.end_match", "room.return_to_lobby", "room.rematch", "room.skip_round":
 		if s.host != m.id {
 			return ErrForbidden
 		}

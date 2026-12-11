@@ -1,0 +1,9 @@
+# Draw and Guess
+
+Three to twelve seats rotate the drawing role. Choose Classic, 30-second Quick Draw, or Custom words. Classic and Custom support 30, 60, 90 and 120 seconds. Use 3–36 rounds, a word category and length difficulty, time-based hints and either the full toolbar or pen-only. Custom lists accept 3–30 unique words or short phrases, up to 600 bytes. Hosts should review custom lists before saving. The candidate list is shared lobby configuration. The selected prompt is private to the drawer.
+
+The embedded library contains more than 300 everyday vocabulary items across objects, animals, food, places, activities, technology, Indian everyday life and music. Computer drawers play an original local library of 12 progressively revealed templates, including in practice. Template prompts have their own rotation. Computers never receive prompts as guessers. With one human seat, a bot draws each round so the human can guess.
+
+Send up to 64 normalized points per stroke. Each round is bounded at 96 strokes and 1,800 points. Erase, undo, redo and clear are server-authoritative. A reconnect reconstructs the drawing from the normalized stroke list. The browser batches strokes every 240 ms and the room coalesces progress snapshots over 180 ms. Guess attempts are compared case-insensitively after trimming and collapsing whitespace. Only the outcome of a guess appears in the public feed. A correct guess earns 100 plus the integer floor of 100 times the fraction of time left. The drawer earns 50 for each correct guess. Points appear on reveal after time runs out or all active human guessers succeed.
+
+The host can skip a prompt without revealing it or awarding pending points, and can remove disruptive members through the room controls. Spectators see public strokes and results. Automated content moderation is limited to input and resource validation.

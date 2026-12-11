@@ -250,6 +250,17 @@ func (m *Match) ProgressInterval() time.Duration {
 	return m.game.definition.ProgressInterval
 }
 func (m *Match) MinimumComputerDelay() time.Duration { return m.game.definition.MinimumComputerDelay }
+func (m *Match) SkipRound(now time.Time) error {
+	if m.phase != Active || m.window.Kind != Round || !m.game.definition.AllowHostRoundSkip {
+		return ErrPhase
+	}
+	if deadline := m.Deadline(); !deadline.IsZero() && !now.Before(deadline) {
+		return ErrStale
+	}
+	m.advance(now, m.state.event(m.context(now), Event{Kind: HostSkipped}))
+	return nil
+}
+
 func (m *Match) Cancel(now time.Time) {
 	m.finish(now, Finish{Abandoned, HostCancelled})
 }

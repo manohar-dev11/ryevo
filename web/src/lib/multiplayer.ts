@@ -22,6 +22,8 @@ export interface GameOption {
   key: string;
   name: string;
   minPlayers: number;
+  minHumanPlayers?: number;
+  textOption?: { key: string; label: string; maxBytes: number };
   maxPlayers: number;
   playable: boolean;
   options?: IntegerOption[];
@@ -70,6 +72,7 @@ export function readyToStart(room: RoomSnapshot, game: GameOption | undefined): 
   return (
     !!game?.playable &&
     players.length >= game.minPlayers &&
+    players.filter((player) => !player.computer).length >= (game.minHumanPlayers ?? 0) &&
     players.length <= Math.min(room.settings.playerLimit, game.maxPlayers) &&
     players.every(
       (player) =>

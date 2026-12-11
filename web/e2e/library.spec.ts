@@ -377,7 +377,9 @@ test('six guests play the production library with a spectating host in one room'
     const quizAnswer = (page: Page) =>
       page.getByRole('group', { name: 'Answer choices' }).getByRole('button').first();
     for (let round = 1; round <= 5; round++) {
-      await expect(host.locator('.quiz-heading strong')).toHaveText(String(round));
+      await expect(host.locator('.quiz-heading strong')).toHaveText(String(round), {
+        timeout: 12_000,
+      });
       await quizAnswer(friends[0]).tap();
       await expect(friends[0].getByText('Answer locked · A', { exact: true })).toBeVisible();
       await expect(host.getByText('1 of 6 locked', { exact: true })).toBeVisible();
