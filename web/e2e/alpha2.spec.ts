@@ -81,7 +81,7 @@ test('ten released games share one room and unreleased games are blocked @releas
         host.getByLabel('Game selection').getByRole('option', { name: title, exact: true }),
       ).toHaveCount(0);
       for (const practice of [false, true]) {
-        const response = await host.request.post('/api/v1/rooms', {
+        const response = await guest.request.post('/api/v1/rooms', {
           headers: { origin: new URL(url).origin, 'Idempotency-Key': key + '-' + practice },
           data: {
             gameKey: key,

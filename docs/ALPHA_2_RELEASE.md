@@ -36,6 +36,12 @@ The existing shared access code, secure guest cookie, origin guard, room members
 
 Pause invitations if health, persistence, access control, privacy or gameplay checks fail. Roll back to the recorded successful deploy in Render. Verify the prior SHA is running and repeat probes, enrollment, recovery and an invitation. Preserve the database and secrets. Since Alpha 2 has no schema changes, image rollback requires no database rollback. Keep Auto-Deploy off. Reconcile the deployment branch through a reviewed forward change before any later deploy. Recover lost in-memory rooms by starting new sessions. [Render rollbacks](https://render.com/docs/rollbacks)
 
+## Verification
+
+The built-frontend local HTTPS scenario passed. It ruled out all three upcoming games through the dashboard, lobby settings, direct navigation, room creation, practice creation and raw WebSocket commands. It started all ten available games in a persistent room, then completed Ramudu Sita and checked private chit recovery, the room code, and the invite URL.
+
+Go unit and integration tests and vet passed on Go 1.26.12. Frontend formatting, lint, Svelte and TypeScript checks, 21 unit tests and the production build passed. npm audit reported zero findings. The pinned Go scan reported zero reachable vulnerabilities and one advisory in an unused module path. The Render YAML structure and runtime values parsed locally. Full Docker, Linux race detection, and PostgreSQL smoke coverage are CI release gates. [Measured performance](PERFORMANCE_REPORT.md)
+
 ## Current gate
 
 Deployment requires owner authorization and verified local or CI results for the missing production gates. The live Alpha service, credentials, and database are outside release preparation.

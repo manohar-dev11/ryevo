@@ -1,6 +1,12 @@
 # Performance and verification
 
-Alpha 2 excludes the upcoming game rule modules from the server build and their views from the production frontend. All the approved game views remain lazy-loaded. The release scope retains the existing bounded room, timer and computer worker topology.
+## Alpha 2 release measurements
+
+The stripped Windows executable was 16,953,344 bytes. Its dependency graph excluded Chess, Ludo, Draw and Guess, and the chess library. The production frontend entry was 97.59 kB, or 36.91 kB gzip, and the ten game views remained lazy-loaded. Coming Soon artwork is included for discovery.
+
+On the local Windows fixture with Go 1.26.12, the 10- and 25-socket scenarios passed. They used two and five rooms respectively. Action p95 was 11.1 ms and 139.7 ms. Sampled peak heap was 1.39 MB and 1.78 MB. Goroutine counts returned from peaks of 40 and 88 to 8 after cleanup. These are local samples rather than a Render capacity claim.
+
+The English dictionary loaded in 0.76 ms with 398,871 allocated bytes. Lookup averaged 26.23 ns without allocation. A four-second Typing Race sample with two bots and one spectator sent 7,257 JSON bytes across five frames, or 1,811 B/s. The largest frame was 1,453 bytes. Heap peaked at 0.69 MiB, and goroutines returned from 5 to 2 after closing the room. The CPU counter rounded to 0.00% of one core at this sampling resolution. The sample excludes TCP and TLS overhead.
 
 ## Phase 6.3 measurements
 
