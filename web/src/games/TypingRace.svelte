@@ -64,7 +64,11 @@
 </script>
 
 <section aria-label="Typing Race">
-  <div class="passage" aria-label="Assigned passage">
+  <div
+    class="passage"
+    aria-label="Assigned passage"
+    class:mismatch={message.startsWith('Mismatch')}
+  >
     <span>{v.passage.slice(0, preview)}</span><mark>
       {v.passage[preview] ?? ''}
     </mark>{v.passage.slice(preview + 1)}
@@ -105,7 +109,9 @@
           aria-valuemin={0}
           aria-valuemax={v.passage.length}
         >
-          <i style:width={(100 * r.correct) / v.passage.length + '%'}></i>
+          <i style:width={(100 * r.correct) / v.passage.length + '%'}>
+            <b aria-hidden="true">{player.name.slice(0, 1)}</b>
+          </i>
         </div>
       </li>{/each}
   </ul>
@@ -162,14 +168,21 @@
     border-radius: 1rem;
     transition: width 0.3s;
   }
-  .track i::after {
-    content: '';
+  .passage.mismatch mark {
+    text-decoration: underline wavy;
+    text-underline-offset: 0.2em;
+  }
+  .track i b {
+    display: grid;
+    place-items: center;
+    font: 700 0.65rem/1 sans-serif;
     position: absolute;
     right: -0.2rem;
     top: -0.12rem;
     width: 0.8rem;
     height: 0.8rem;
-    background: currentColor;
+    background: #d8eeeb;
+    color: #15342e;
     border-radius: 50%;
   }
   @media (prefers-reduced-motion: reduce) {

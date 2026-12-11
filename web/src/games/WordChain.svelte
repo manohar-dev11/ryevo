@@ -62,6 +62,7 @@
 
 <style>
   .prompt {
+    width: min(100%, 28rem);
     display: grid;
     justify-items: center;
     padding: 1rem;

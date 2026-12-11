@@ -66,6 +66,7 @@
 <style>
   .cards {
     display: grid;
+    width: min(100%, 36rem);
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     gap: clamp(2px, 0.6vw, 8px);
   }

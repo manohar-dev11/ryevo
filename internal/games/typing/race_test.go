@@ -78,6 +78,35 @@ func TestSuspiciousPace(t *testing.T) {
 		t.Fatal("pace")
 	}
 }
+func TestCompletionTiesAndClock(t *testing.T) {
+	r := Rules{}
+	c := game.Context{Now: time.Unix(5000, 0), Players: []game.Participant{{MemberID: "a"}, {MemberID: "b"}}}
+	cfg, _ := r.Settings(Settings{Mode: 1})
+	o, _ := r.Start(game.Setup{Context: c}, cfg)
+	s := o.State
+	for at := 0; at < len(s.passage); at += 8 {
+		c.Now = c.Now.Add(time.Second)
+		for _, player := range c.Players {
+			a := Action{new(at), s.passage[at:min(len(s.passage), at+8)]}
+			if err := r.ValidateAction(c, s, player, a); err != nil {
+				t.Fatal(err)
+			}
+			step := r.ApplyAction(c, s, player, a)
+			if step.Finish != nil && (player.MemberID != "b" || at+8 < len(s.passage)) {
+				t.Fatal("early finish")
+			}
+		}
+	}
+	ranks := game.PlayerStandings(c.Players, r.Results(s).Players)
+	if ranks[0].Rank != 1 || ranks[1].Rank != 1 || s.progress[0].FinishMS != s.progress[1].FinishMS {
+		t.Fatal("equal finish times should share rank")
+	}
+	c.Now = c.Now.Add(time.Minute)
+	view := r.PlayerView(c, s, c.Players[0])
+	if view.Progress[0].WPM != s.progress[0].WPM {
+		t.Fatal("completed WPM changed")
+	}
+}
 func BenchmarkValidatedBatch(b *testing.B) {
 	r := Rules{}
 	c := game.Context{Now: time.Now(), Players: []game.Participant{{MemberID: "a"}, {MemberID: "b"}}}

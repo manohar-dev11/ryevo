@@ -71,6 +71,24 @@ func TestBoardAndObservation(t *testing.T) {
 		}
 	}
 }
+func TestPrivateShuffleCannotChangeRecall(t *testing.T) {
+	r := Rules{}
+	c := game.Context{Now: time.Now(), Players: []game.Participant{{MemberID: "a"}, {MemberID: "b"}}}
+	cfg, _ := r.Settings(Settings{})
+	o, _ := r.Start(game.Setup{Context: c}, cfg)
+	s := o.State
+	r.ApplyAction(c, s, c.Players[0], Action{new(0)})
+	before := observe(s, bot.Expert, 4)
+	slices.Reverse(s.deck[1:])
+	after := observe(s, bot.Expert, 4)
+	if !slices.Equal(before.known, after.known) || !slices.Equal(before.visible, after.visible) {
+		t.Fatal("hidden permutation influenced bot input")
+	}
+	step := r.OnEvent(c, s, game.Event{Kind: game.Timeout, Timer: game.Turn})
+	if s.visible[0] != 0 || s.Seat != 1 || step.Window == nil {
+		t.Fatal("incomplete turn did not expire")
+	}
+}
 func BenchmarkLargestBoardProjection(b *testing.B) {
 	r := Rules{}
 	c := game.Context{Players: make([]game.Participant, 6)}
