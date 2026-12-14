@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Phase 6.5.1
+
+- Added the isolated Chess studio with customizable boards, Stockfish practice, PGN/FEN analysis and user-started post-game review.
+- Added Chess draw-offer rejection, proposed-move draw claims, time controls and premoves in the development fixture. Alpha 2 availability is unchanged.
+
 ## v0.2.0-alpha.2 · Release candidate
 
 - Added Alpha 2 branding and a What’s New panel.

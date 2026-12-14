@@ -1,5 +1,9 @@
 # Performance and verification
 
+## Phase 6.5.1 Chess
+
+The local fixture downloads 28,360 bytes of Stockfish JavaScript and 1,845,971 bytes of WASM, plus a 395,024-byte opening table. One Windows Chromium run took 643 ms from entering the analysis route through rendering the first evaluation, then 232 ms to review four half-moves. These wall-clock samples include browser and test work. The production frontend entry is 98.35 kB, or 37.16 kB gzip, and the build excludes Chess studio JavaScript and engine assets. Browser process memory, frame timing, experimental route transfer size, WebSocket payload growth and longer reviews across devices remain unmeasured.
+
 ## Alpha 2 release measurements
 
 The stripped Windows executable was 16,953,344 bytes. Its dependency graph excluded Chess, Ludo, Draw and Guess, and the chess library. The production frontend entry was 97.59 kB, or 36.91 kB gzip, and the ten game views remained lazy-loaded. Coming Soon artwork is included for discovery.

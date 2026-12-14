@@ -9,6 +9,7 @@ export default defineConfig(
   {
     ignores: [
       'dist/**',
+      '.chess-assets/**',
       'coverage/**',
       'node_modules/**',
       'test-results/**',
@@ -20,7 +21,7 @@ export default defineConfig(
   ...svelte.configs.recommended,
   { files: ['src/**/*', 'e2e/**/*'], languageOptions: { globals: globals.browser } },
   {
-    files: ['*.js', 'vite.config.ts', 'playwright*.config.ts'],
+    files: ['*.js', 'scripts/*.mjs', 'vite.config.ts', 'playwright*.config.ts'],
     languageOptions: { globals: globals.node },
   },
   {

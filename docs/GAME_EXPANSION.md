@@ -12,7 +12,7 @@ Alpha 2 has ten available titles and three Coming Soon entries. Upcoming modules
 8. [Memory Cards](MEMORY_CARDS.md), in Memory and Brain Games and Card Games.
 9. [Typing Race](TYPING_RACE.md), in Competitive Games and Word and Puzzle Games.
 10. [Ramudu Sita](RAMUDU_SITA.md), available in Backbench Classics and Telugu Childhood Games.
-11. [Chess](CHESS.md), Coming Soon in Board Games and Competitive Games.
+11. [Chess](CHESS.md), Coming Soon in Board Games and Competitive Games. The Phase 6.5.1 fixture adds a dedicated board and local engine. [Chess engine](CHESS_ENGINE.md)
 12. [Ludo](LUDO.md), Coming Soon in Board Games and Party Games.
 13. [Draw and Guess](DRAW_AND_GUESS.md), Coming Soon in Party Games and Entertainment.
 

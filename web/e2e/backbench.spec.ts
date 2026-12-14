@@ -427,6 +427,7 @@ test('strategic and childhood games share a room and preserve private chits @dev
     await expect(host.getByText('Spectate & Host', { exact: true })).toBeVisible();
     const save = host.getByRole('button', { name: 'Save room settings' });
     await host.getByLabel('First seat color').selectOption('1');
+    await host.getByLabel('Time control').selectOption('8');
     await save.click();
     for (const [i, page] of humans.entries()) {
       await page.goto(invite);
@@ -434,6 +435,9 @@ test('strategic and childhood games share a room and preserve private chits @dev
     }
     await ready(host, ...humans);
     const board = (page: Page) => page.getByRole('group', { name: 'Chessboard' });
+    await humans[0].getByRole('button', { name: 'Offer draw', exact: true }).click();
+    await humans[1].getByRole('button', { name: 'Decline draw', exact: true }).click();
+    await expect(humans[0].getByRole('button', { name: 'Offer draw', exact: true })).toBeVisible();
     for (const [i, [from, to, piece]] of [
       ['f2', 'f3', 'pawn'],
       ['e7', 'e5', 'pawn'],
@@ -447,6 +451,12 @@ test('strategic and childhood games share a room and preserve private chits @dev
       await board(page)
         .getByRole('button', { name: new RegExp('^' + to + ',') })
         .click();
+      if (i === 1) {
+        await humans[0].reload();
+        await expect(
+          board(humans[0]).getByRole('button', { name: 'e5, black pawn', exact: true }),
+        ).toBeVisible();
+      }
       if (i < 3)
         await expect(
           board(host).getByRole('button', {

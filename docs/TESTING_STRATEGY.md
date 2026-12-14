@@ -1,5 +1,7 @@
 # Testing strategy
 
+Phase 6.5.1 adds Kiwipete perft through depth 3, announced-move draw claim and offer rejection tests, and deterministic UCI worker tests. Run `node scripts/chess-assets.mjs` in `web` before `npm run test:e2e`. The Chess studio suite exercises actual WASM practice, review, touch interaction, FEN promotion and mouse drag. The development shared-room suite covers a timed human game with a spectating host and a player refresh.
+
 The Alpha 2 HTTPS fixture serves the production registry and built frontend. Its release-only scenario checks the ten-game room journey and rejects upcoming-game actions through REST and WebSockets. Tests tagged `@development` continue to run in the loopback development fixture, which provides the upcoming game implementations.
 
 Phase 6.3 adds regression tests for chess openings and exceptional moves, dice entry and capture, drawing roles and stroke bounds, and five- and six-seat traditional scoring. The independent-context scenarios in `web/e2e/backbench.spec.ts` cover persistent-room switching, spectator views and recovery.
