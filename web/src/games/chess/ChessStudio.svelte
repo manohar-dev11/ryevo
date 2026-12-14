@@ -681,6 +681,7 @@
                   aria-pressed={cursor === i + 1}
                   onclick={() => navigate(i + 1)}
                 >
+                  {move.before.split(' ')[5]}{move.color === 'w' ? '.' : '…'}
                   {move.san}
                 </button>
               </li>{/each}

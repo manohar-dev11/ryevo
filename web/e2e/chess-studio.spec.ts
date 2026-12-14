@@ -9,6 +9,7 @@ test('Stockfish practice and responsive board preferences', async ({ page }, inf
   await expect(page.getByRole('region', { name: 'Move history' }).locator('li')).toHaveCount(2, {
     timeout: 20000,
   });
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: info.outputPath('chess-desktop.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByText('Chess settings', { exact: true }).click();
@@ -20,7 +21,15 @@ test('Stockfish practice and responsive board preferences', async ({ page }, inf
   expect(await board.locator('[data-square]').first().getAttribute('data-square')).toBe('h1');
   const box = await board.boundingBox();
   expect(Math.abs(box!.width - box!.height)).toBeLessThan(2);
+  const sizes = await board.locator('[data-square]').evaluateAll((squares) =>
+    squares.map((square) => {
+      const box = square.getBoundingClientRect();
+      return Math.abs(box.width - box.height);
+    }),
+  );
+  expect(Math.max(...sizes)).toBeLessThan(2);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({ path: info.outputPath('chess-mobile.png'), fullPage: true });
   await page.reload();
   await page.getByText('Chess settings', { exact: true }).click();

@@ -297,6 +297,7 @@
       <ol>
         {#each v.moves as move, i (i)}<li>
             <button type="button" aria-pressed={cursor === i + 1} onclick={() => history(i + 1)}>
+              {Math.floor(i / 2) + 1}{i % 2 === 0 ? '.' : '…'}
               {move}
             </button>
           </li>{/each}

@@ -114,6 +114,7 @@
   .chessboard {
     display: grid;
     grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
     width: 100%;
     aspect-ratio: 1;
     border: 2px solid var(--marker);

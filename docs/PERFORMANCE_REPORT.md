@@ -2,7 +2,7 @@
 
 ## Phase 6.5.1 Chess
 
-The local fixture downloads 28,360 bytes of Stockfish JavaScript and 1,845,971 bytes of WASM, plus a 395,024-byte opening table. One Windows Chromium run took 643 ms from entering the analysis route through rendering the first evaluation, then 232 ms to review four half-moves. These wall-clock samples include browser and test work. The production frontend entry is 98.35 kB, or 37.16 kB gzip, and the build excludes Chess studio JavaScript and engine assets. Browser process memory, frame timing, experimental route transfer size, WebSocket payload growth and longer reviews across devices remain unmeasured.
+The local fixture downloads 28,360 bytes of Stockfish JavaScript and 1,845,971 bytes of WASM, plus a 395,024-byte opening table. Two Windows Chromium runs took 559–643 ms from entering the analysis route through rendering the first evaluation and 232–255 ms to review four half-moves. These wall-clock samples include browser and test work. The production frontend entry is 98.35 kB, or 37.16 kB gzip, and the build excludes Chess studio JavaScript and engine assets. Browser process memory, frame timing, experimental route transfer size, WebSocket payload growth and longer reviews across devices remain unmeasured.
 
 ## Alpha 2 release measurements
 
