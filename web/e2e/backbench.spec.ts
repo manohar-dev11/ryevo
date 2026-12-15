@@ -493,11 +493,12 @@ test('strategic and childhood games share a room and preserve private chits @dev
     const word = await panel(humans[0]).locator('[role=status] strong').innerText();
     expect(word).toMatch(/^[a-z]+$/);
     const canvas = panel(humans[0]).locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
     const rect = await canvas.boundingBox();
     if (!rect) throw Error('canvas unavailable');
-    await humans[0].mouse.move(rect.x + rect.width * 0.25, rect.y + rect.height * 0.25);
+    await humans[0].mouse.move(rect.x + rect.width * 0.25, rect.y + rect.height * 0.5);
     await humans[0].mouse.down();
-    await humans[0].mouse.move(rect.x + rect.width * 0.75, rect.y + rect.height * 0.75, {
+    await humans[0].mouse.move(rect.x + rect.width * 0.75, rect.y + rect.height * 0.5, {
       steps: 10,
     });
     await humans[0].mouse.up();
