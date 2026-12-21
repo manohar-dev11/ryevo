@@ -2,7 +2,13 @@
 
 ## Phase 6.5.1 Chess
 
-The local fixture downloads 28,360 bytes of Stockfish JavaScript and 1,845,971 bytes of WASM, plus a 395,024-byte opening table. Two Windows Chromium runs took 559–643 ms from entering the analysis route through rendering the first evaluation and 232–255 ms to review four half-moves. These wall-clock samples include browser and test work. The production frontend entry is 98.35 kB, or 37.16 kB gzip, and the build excludes Chess studio JavaScript and engine assets. Browser process memory, frame timing, experimental route transfer size, WebSocket payload growth and longer reviews across devices remain unmeasured.
+The local fixture downloads 28,360 bytes of Stockfish JavaScript and 1,845,971 bytes of WASM, plus a 395,024-byte opening table. Two Windows Chromium runs took 559–643 ms from entering the analysis route through rendering the first evaluation and 232–255 ms to review four half-moves. These wall-clock samples include browser and test work. The production frontend entry is 98.35 kB, or 37.16 kB gzip, and the build excludes Chess studio JavaScript and engine assets.
+
+A run concurrent with the release browser suite took 2,259 ms through the first evaluation and 984 ms for the same four-half-move review. A separate headless Chromium run with a 390-pixel touch viewport measured 343 ms from `uci` to `uciok`, 355 ms through `readyok`, and 80 ms from `go` to `bestmove` on the starting position. The page reported no main-thread tasks over 50 ms overlapping that search. Its JavaScript heap was about 3.10 MB before analysis and 6.50 MB afterward, excluding worker and browser process memory. The worker count went from one to zero when navigating back to the library.
+
+On Windows amd64 with an Intel Core i5-13450HX, 20 iterations of the existing Chess opening benchmark measured 1.39 ms and 321,616 allocated bytes per shared Expert bot decision. The serialized starting spectator view was 777 bytes before WebSocket framing and the room envelope. Full process memory, frame timing, experimental route transfer size, full WebSocket message size, and longer reviews across devices remain unmeasured.
+
+The prebuilt Windows fixture passed all 15 release-mode Playwright cases, including the ten-game room journey and availability checks. The development run passed 24 of 25 cases, including all three Stockfish studio tests and the timed Chess room scenario. The existing lobby test timed out waiting to click Leave room after a reload and passed on an isolated retry.
 
 ## Alpha 2 release measurements
 

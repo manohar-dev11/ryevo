@@ -2,6 +2,8 @@
 
 The isolated Chess fixture serves three explicitly named local assets. The WASM response uses `application/wasm`, and the worker asset uses a resource-specific CSP with `wasm-unsafe-eval`. Production does not serve the engine files or change the application CSP. Online Chess actions still use the room authorization and sequencing checks. The analysis route bounds import length and search resources. [Engine boundary](CHESS_ENGINE.md)
 
+On December 15, 2026, govulncheck reported zero findings for Ryevo's 22 Go packages under Go 1.26.12. The frontend npm audit reported zero findings for the Phase 6.5.1 lockfile. The separately downloaded Stockfish build is tracked in the Chess license and integrity review. [Chess dependencies](CHESS_LICENSES.md)
+
 Alpha 2 enforces availability before creating or configuring a room and again before starting a match. Upcoming games have no production rules or browser entry points. The shared alpha access code, cookie attributes, origin checks and recipient-specific projections remain in place.
 
 Phase 6.3 pins the CI and container build to Go 1.26.12. A local scan on Go 1.27.4 reported four standard-library advisories. The official Go vulnerability records list fixes in Go 1.26.12 or Go 1.27.5. The JSON advisory applies to the 1.27 series. [Go release history](https://go.dev/doc/devel/release) · [Go vulnerability database](https://vuln.go.dev/)
