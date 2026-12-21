@@ -2,9 +2,9 @@
 
 ## Phase 6.5.1b Chess experience
 
-Two local Chromium smoke runs rendered an unlimited Medium reply after 3.10 s and 3.98 s, including the chosen presentation delay. Their first analysis results took 1.12 s and 1.18 s from opening the route and importing a PGN. The four-half-move reviews took 360 ms and 897 ms. These are wall-clock samples, including browser work and fixture contention. The pinned engine remains 28,360 bytes of JavaScript and 1,845,971 bytes of WASM.
+Three local Chromium runs rendered an unlimited Medium reply after 2.44–3.98 s, including the chosen presentation delay. Their first analysis results took 1.12–1.18 s from opening the route and importing a PGN. The four-half-move reviews took 360–956 ms. These are wall-clock samples, including browser work and fixture contention. The pinned engine remains 28,360 bytes of JavaScript and 1,845,971 bytes of WASM.
 
-The production build emits a 98.70 kB main JavaScript entry, or 37.25 kB gzip, and excludes the studio, alternate pieces, and engine. Additional piece sets load on selection in development. Unit tests cover the timed presentation caps and cancellation. Chromium covers a 390-pixel touch viewport, but physical low-end phone timing and animation frame rates remain unmeasured.
+The production build emits a 98.70 kB main JavaScript entry, or 37.25 kB gzip, and excludes the studio, alternate pieces, and engine. Additional piece sets load on selection in development. The Go backend suite, 27 frontend unit tests, four Chromium studio cases, three shared-room cases, and the HTTPS Alpha 2 ten-game journey passed locally. Physical low-end phone timing and animation frame rates remain unmeasured.
 
 ## Phase 6.5.1 Chess
 
