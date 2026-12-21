@@ -6,6 +6,8 @@ Ryevo is a browser-based multiplayer platform for Discord communities, friends, 
 
 ## Status
 
+Phase 6.5.1 adds a local Chess studio for practice, PGN/FEN, and match review. Public Chess availability remains Coming Soon with Ludo and Draw and Guess. [Chess rules](docs/CHESS.md) · [Local setup](docs/CHESS_ENGINE.md)
+
 Phase 4 adds the playable library. Both board games support timed or untimed best-of-one, three, and five series. Trivia supports 2–12 players and 160 questions across eight categories. Use one private room for successive games and choose seats before each match. Local development has a ₹0 budget. [Gameplay and settings](docs/GAMEPLAY.md)
 
 Phase 5 polishes discovery and room play with responsive layouts, search, theme and sound preferences, and clearer reconnect feedback. Phase 5.5 adds Easy, Medium, Hard, and Expert computer players to all three games. Choose **Play vs Computer** for a private room with an opponent. Choose **Play Online** to play with friends, mix human and computer seats, or host and watch computer players. [Computer-player guide](docs/BOT_ENGINE.md) · [Performance report](docs/PERFORMANCE_REPORT.md)

@@ -1,5 +1,18 @@
 export type Cue =
-  'tap' | 'join' | 'start' | 'move' | 'reveal' | 'warn' | 'victory' | 'defeat' | 'finish';
+  | 'tap'
+  | 'join'
+  | 'start'
+  | 'move'
+  | 'reveal'
+  | 'warn'
+  | 'victory'
+  | 'defeat'
+  | 'finish'
+  | 'chess-capture'
+  | 'chess-castle'
+  | 'chess-check'
+  | 'chess-promotion'
+  | 'chess-illegal';
 
 export type SoundSettings = { enabled: boolean; volume: number };
 const preferenceKey = 'ryevo.game-sound';
@@ -14,6 +27,11 @@ const notes: Record<Cue, readonly number[]> = {
   victory: [494, 659, 784],
   defeat: [392, 294],
   finish: [392, 523],
+  'chess-capture': [270, 210],
+  'chess-castle': [392, 294],
+  'chess-check': [587, 523],
+  'chess-promotion': [523, 698, 784],
+  'chess-illegal': [220, 185],
 };
 
 export function readSoundSettings(read: () => string | null): SoundSettings {
@@ -74,7 +92,8 @@ export function createGameAudio() {
       unlock();
     },
     unlock,
-    play(cue: Cue) {
+    play(cue: Cue, volume = 1) {
+      if (volume <= 0) return;
       if (!settings.enabled || !settings.volume || context?.state !== 'running' || !master) return;
       const audio = context;
       const output = master;
@@ -90,7 +109,10 @@ export function createGameAudio() {
         const end = start + (cue === 'tap' ? 0.05 : 0.11);
         tone.frequency.value = frequency;
         envelope.gain.setValueAtTime(0.001, start);
-        envelope.gain.exponentialRampToValueAtTime(cue === 'tap' ? 0.025 : 0.065, start + 0.012);
+        envelope.gain.exponentialRampToValueAtTime(
+          Math.max(0.002, (cue === 'tap' ? 0.025 : 0.065) * Math.min(1, volume)),
+          start + 0.012,
+        );
         envelope.gain.exponentialRampToValueAtTime(0.001, end);
         tone.connect(envelope).connect(output);
         tone.onended = () => {

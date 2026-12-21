@@ -56,7 +56,7 @@ Verify ten available games, three Coming Soon entries and release readiness. [Re
 
 ## Phase 6.5 · Game Completion and Refinement
 
-Complete and verify Chess, Ludo and Draw and Guess before enabling each title. [Acceptance backlog](PHASE_6_5.md)
+Complete and verify Chess, Ludo and Draw and Guess before enabling each title. Phase 6.5.1 evaluates the isolated Chess studio and browser Stockfish before requesting release approval. [Acceptance backlog](PHASE_6_5.md) · [Chess engine](CHESS_ENGINE.md)
 
 ## Ryevo Originals · Design and playtesting
 

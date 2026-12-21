@@ -1,4 +1,5 @@
 dist/
+.chess-assets/
 coverage/
 test-results/
 playwright-report/

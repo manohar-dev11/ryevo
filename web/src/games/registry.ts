@@ -9,7 +9,7 @@ export interface GameViewProps {
   viewerId: string;
   canAct: boolean;
   submit: (action: object) => void;
-  playSound: (cue: Cue) => void;
+  playSound: (cue: Cue, volume?: number) => void;
 }
 
 type Entry = {

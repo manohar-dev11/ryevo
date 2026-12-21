@@ -33,7 +33,7 @@
     canRematch: boolean;
     canSpectate: boolean;
     practice: boolean;
-    playSound: (cue: Cue) => void;
+    playSound: (cue: Cue, volume?: number) => void;
     send: (type: string, payload?: object) => void;
   } = $props();
   let confirmEnd = $state(false);

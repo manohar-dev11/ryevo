@@ -15,9 +15,11 @@
     "format:check": "prettier --check .",
     "test": "vitest run src --maxWorkers=1",
     "test:e2e": "playwright test",
+    "test:chess": "playwright test --config playwright.chess.config.ts",
     "test:alpha": "playwright test --config playwright.alpha.config.ts"
   },
   "dependencies": {
+    "chess.js": "1.4.0",
     "svelte": "5.60.2"
   },
   "devDependencies": {

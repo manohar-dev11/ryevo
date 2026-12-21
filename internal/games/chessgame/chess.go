@@ -30,6 +30,7 @@ type state struct {
 	increment time.Duration
 	turnAt    time.Time
 	moves     []string
+	uci       []string
 	captures  []string
 	last      string
 	check     bool
@@ -42,6 +43,8 @@ type View struct {
 	Turn     string     `json:"turn"`
 	Legal    []string   `json:"legal,omitempty"`
 	Moves    []string   `json:"moves"`
+	UCI      []string   `json:"uci"`
+	FEN      string     `json:"fen"`
 	Captures []string   `json:"captures"`
 	Last     string     `json:"last"`
 	Check    bool       `json:"check"`
@@ -53,12 +56,14 @@ type View struct {
 }
 type Rules struct{}
 
-var clockPresets = [][2]int{{0, 0}, {60, 0}, {180, 0}, {180, 2}, {300, 0}, {600, 0}, {900, 10}}
+const customClock = 7
+
+var clockPresets = [][2]int{{0, 0}, {60, 0}, {180, 0}, {180, 2}, {300, 0}, {600, 0}, {900, 10}, {0, 0}, {120, 1}, {300, 3}, {1800, 0}, {1800, 20}, {3600, 0}}
 
 func (Rules) Definition() game.Definition {
 	return game.Definition{Key: "chess", Name: "Chess", MinPlayers: 2, MaxPlayers: 2, ViewVersion: 1, Options: []game.IntegerOption{
-		session.Choice("clock", "Time control", "Unlimited", "Bullet 1+0", "Blitz 3+0", "Blitz 3+2", "Blitz 5+0", "Rapid 10+0", "Rapid 15+10", "Custom"),
-		{Key: "baseSeconds", Label: "Custom base seconds", Min: 15, Max: 1800, Default: 300},
+		session.Choice("clock", "Time control", "Unlimited", "Bullet 1+0", "Blitz 3+0", "Blitz 3+2", "Blitz 5+0", "Rapid 10+0", "Rapid 15+10", "Custom", "Bullet 2+1", "Blitz 5+3", "Rapid 30+0", "Classical 30+20", "Classical 60+0"),
+		{Key: "baseSeconds", Label: "Custom base seconds", Min: 15, Max: 3600, Default: 300},
 		{Key: "increment", Label: "Custom increment seconds", Min: 0, Max: 30},
 		session.Choice("colors", "First seat color", "Random", "White", "Black"),
 		session.Choice("assist", "Legal move highlights", "On", "Off"),
@@ -68,14 +73,14 @@ func (Rules) Settings(c Settings) (Settings, error) {
 	if c.Base == 0 {
 		c.Base = 300
 	}
-	if c.Clock < 0 || c.Clock > 7 || c.Base < 15 || c.Base > 1800 || c.Increment < 0 || c.Increment > 30 || c.Colors < 0 || c.Colors > 2 || c.Assist < 0 || c.Assist > 1 {
+	if c.Clock < 0 || c.Clock >= len(clockPresets) || c.Base < 15 || c.Base > 3600 || c.Increment < 0 || c.Increment > 30 || c.Colors < 0 || c.Colors > 2 || c.Assist < 0 || c.Assist > 1 {
 		return c, game.ErrInput
 	}
 	return c, nil
 }
 func (Rules) Start(g game.Setup, c Settings) (game.Opening[*state], error) {
 	base, inc := c.Base, c.Increment
-	if c.Clock < len(clockPresets) {
+	if c.Clock != customClock {
 		base, inc = clockPresets[c.Clock][0], clockPresets[c.Clock][1]
 	}
 	s := &state{Roster: session.New(g), config: c, board: chess.NewGame(), timed: base > 0, increment: time.Duration(inc) * time.Second, moves: []string{}, captures: []string{}}
@@ -108,12 +113,15 @@ func (s *state) find(uci string) (chess.Move, bool) {
 	return chess.Move{}, false
 }
 func (Rules) ValidateAction(_ game.Context, s *state, p game.Participant, a Action) error {
+	if !slices.Contains(s.IDs, p.MemberID) || s.board.Outcome() != chess.NoOutcome {
+		return game.ErrRejected
+	}
 	if a.Control == "" && s.Current() == p.MemberID {
 		if _, ok := s.find(a.Move); ok {
 			return nil
 		}
 	}
-	if a.Move != "" {
+	if a.Move != "" && a.Control != "claim" {
 		return game.ErrRejected
 	}
 	switch a.Control {
@@ -123,17 +131,35 @@ func (Rules) ValidateAction(_ game.Context, s *state, p game.Participant, a Acti
 		if s.offer == "" && s.Current() == p.MemberID {
 			return nil
 		}
-	case "accept":
+	case "accept", "decline":
 		if s.offer != "" && s.offer != p.MemberID {
 			return nil
 		}
 	case "claim":
-		if s.Current() == p.MemberID && len(s.board.EligibleDraws()) > 1 {
+		if s.Current() == p.MemberID && s.canClaim(a.Move) {
 			return nil
 		}
 	}
 	return game.ErrRejected
 }
+
+// The announced move is evaluated on an isolated rules instance. A successful
+// claim ends the game in its recorded position.
+func (s *state) canClaim(proposed string) bool {
+	if proposed == "" {
+		return len(s.board.EligibleDraws()) > 1
+	}
+	move, ok := s.find(proposed)
+	if !ok {
+		return false
+	}
+	candidate := s.board.Clone()
+	if candidate.Move(&move, nil) != nil {
+		return false
+	}
+	return len(candidate.EligibleDraws()) > 1
+}
+
 func (s *state) finish(seat int, reason game.Reason) game.Step[*state] {
 	outcome := game.Draw
 	if seat >= 0 {
@@ -155,7 +181,13 @@ func (Rules) ApplyAction(c game.Context, s *state, p game.Participant, a Action)
 	case "accept":
 		_ = s.board.Draw(chess.DrawOffer)
 		return s.finish(-1, game.Completed)
+	case "decline":
+		s.offer = ""
+		return game.Step[*state]{State: s}
 	case "claim":
+		if a.Move != "" {
+			return s.finish(-1, game.Completed)
+		}
 		for _, reason := range s.board.EligibleDraws() {
 			if reason != chess.DrawOffer && s.board.Draw(reason) == nil {
 				return s.finish(-1, game.Completed)
@@ -178,6 +210,7 @@ func (Rules) ApplyAction(c game.Context, s *state, p game.Participant, a Action)
 	}
 	s.last, s.check = a.Move, move.HasTag(chess.Check)
 	s.moves = append(s.moves, notation)
+	s.uci = append(s.uci, a.Move)
 	if s.offer != p.MemberID {
 		s.offer = ""
 	}
@@ -245,7 +278,7 @@ func (Rules) OnEvent(_ game.Context, s *state, e game.Event) game.Step[*state] {
 	return game.Step[*state]{State: s}
 }
 func (Rules) SpectatorView(c game.Context, s *state) View {
-	v := View{White: s.IDs[0], Turn: s.Current(), Moves: s.moves, Captures: s.captures, Last: s.last, Check: s.check, Assist: s.config.Assist == 0, Offer: s.offer, PGN: s.board.String()}
+	v := View{White: s.IDs[0], Turn: s.Current(), Moves: s.moves, UCI: s.uci, FEN: s.board.FEN(), Captures: s.captures, Last: s.last, Check: s.check, Assist: s.config.Assist == 0, Offer: s.offer, PGN: s.board.String()}
 	for sq, p := range s.board.Position().Board().SquareMap() {
 		v.Pieces[sq] = p.String()
 	}

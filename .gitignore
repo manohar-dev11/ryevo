@@ -42,6 +42,9 @@ test-results/
 *.p12
 *.pfx
 
+# Optional local Chess engine and opening data
+/web/.chess-assets/
+
 # Local tooling and OS output
 *.log
 .DS_Store

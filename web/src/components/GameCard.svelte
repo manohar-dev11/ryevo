@@ -6,6 +6,7 @@
     game,
     playable,
     availability,
+    studioHref,
     play,
     practice,
     guide,
@@ -13,6 +14,7 @@
     game: Game;
     playable: boolean;
     availability?: 'available' | 'coming_soon' | 'disabled';
+    studioHref?: string;
     play: () => void;
     practice?: () => void;
     guide: () => void;
@@ -28,8 +30,13 @@
     <h3>{game.title}</h3>
     <p class="card-description">{game.description}</p>
     <span class="player-count"><Icon name="people" size={16} /> {game.players}</span>
+    {#if studioHref}
+      <div class="card-actions">
+        <a class="room-button primary" href={studioHref}>Open Chess studio</a>
+      </div>
+    {/if}
     {#if availability === 'coming_soon'}
-      <p class="release-status">Coming Soon</p>
+      <p class="release-status">{studioHref ? 'Online play coming soon' : 'Coming Soon'}</p>
       <p class="computer-unavailable">We’re making this game even better. Stay tuned!</p>
     {:else if availability === 'disabled'}
       <p class="release-status">Unavailable</p>

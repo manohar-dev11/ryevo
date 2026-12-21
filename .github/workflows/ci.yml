@@ -84,6 +84,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - run: node scripts/chess-assets.mjs
       - run: npm run test:e2e
       - run: npm run build
       - run: npm run test:alpha
@@ -94,6 +95,7 @@ jobs:
           name: spectator-match-screenshots
           path: |
             web/test-results/**/spectator-*.png
+            web/test-results/**/chess-*.png
             web/test-results/**/production-*.png
             web/test-results/alpha/**/polish-*.png
             web/test-results/alpha/**/word-chain-spectator.png

@@ -1,6 +1,6 @@
 # Ryevo backlog
 
-Phase 6.4 reviews ten available games for Alpha 2. Chess, Ludo, and Draw and Guess move to [Phase 6.5](PHASE_6_5.md).
+Phase 6.4 reviews ten available games for Alpha 2. Chess, Ludo, and Draw and Guess move to [Phase 6.5](PHASE_6_5.md). Phase 6.5.1 implements Chess in isolation. Verify the public licensing decision, dead-position adjudication and remaining device coverage before activation. [Chess licenses](CHESS_LICENSES.md)
 
 Phase 6.2 extends RYE-503 to nine games. Its review scope covers Word Chain, Memory Cards, Typing Race, mixed and watched rooms, and per-game computer strategies. Further catalog expansion and the RYEVO flagship require their own milestones.
 

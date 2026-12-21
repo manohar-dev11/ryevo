@@ -31,7 +31,7 @@
     games: GameOption[];
     catalogFailed: boolean;
     retryCatalog: () => void;
-    playSound: (cue: Cue) => void;
+    playSound: (cue: Cue, volume?: number) => void;
     onHome: () => void;
   } = $props();
   let view = $state<LobbyView>({ status: 'connecting' });
