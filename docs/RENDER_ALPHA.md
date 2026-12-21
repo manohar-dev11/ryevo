@@ -1,5 +1,7 @@
 # Deploy the Ryevo private alpha on Render
 
+For Alpha 2 use the [release, smoke, and rollback procedure](ALPHA_2_RELEASE.md). Confirm the current successful deploy before changing the service. Existing enrollment and database settings carry forward.
+
 The Blueprint runs one Free Docker web service in Singapore. Go serves the Svelte bundle, API, and WebSockets from the same HTTPS origin. The web service needs one PostgreSQL database outside its container for guest sessions. Render terminates TLS and supplies the service's public URL. [Render web services](https://render.com/docs/web-services) · [Render WebSockets](https://render.com/docs/websocket)
 
 ## Prepare a free database

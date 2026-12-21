@@ -5,11 +5,13 @@ const origin = 'https://127.0.0.1:18443';
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: ['library.spec.ts', 'computer.spec.ts', 'backbench.spec.ts'],
+  grepInvert: /@development/,
+  testMatch: ['library.spec.ts', 'computer.spec.ts', 'backbench.spec.ts', 'alpha2.spec.ts'],
   outputDir: './test-results/alpha',
   workers: 1,
   use: {
     baseURL: origin,
+    ignoreHTTPSErrors: true,
     browserName: 'chromium',
     actionTimeout: 8_000,
     launchOptions: {

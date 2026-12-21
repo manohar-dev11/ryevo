@@ -139,7 +139,10 @@
         Game selection
         <select value={gameKey} onchange={changeGame}>
           <option value="">Choose later</option>
-          {#each games as game (game.key)}<option value={game.key} disabled={!supportsRoster(game)}>
+          {#each games.filter((game) => game.playable) as game (game.key)}<option
+              value={game.key}
+              disabled={!supportsRoster(game)}
+            >
               {game.name}
             </option>{/each}
         </select>

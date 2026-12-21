@@ -1,6 +1,8 @@
 # Computer players and practice
 
-Chess search operates on copied FEN. Ludo bots rank authorized token actions against the current public board. Drawing bots play original templates and never guess. Ramudu Sita supplies only eligible targets to its guessing strategy.
+The shared Chess bot searches copied FEN. Browser Stockfish runs only in isolated practice and analysis. [Chess engine](CHESS_ENGINE.md)
+
+Ludo bots rank authorized token actions against the current public board. Drawing bots play original templates and never guess. Ramudu Sita supplies only eligible targets to its guessing strategy.
 
 Word Chain selects from indexed legal words. Memory Cards passes a copy of public observations to its strategy. Typing Race uses the shared scheduler with a 650 ms minimum reaction delay. Opening a new action window revokes earlier decisions. [Word strategies](WORD_CHAIN.md) · [Recall limits](MEMORY_CARDS.md) · [Typing profiles](TYPING_RACE.md)
 

@@ -1,5 +1,29 @@
 # Performance and verification
 
+## Phase 6.5.1b Chess experience
+
+Three local Chromium runs rendered an unlimited Medium reply after 2.44–3.98 s, including the chosen presentation delay. Their first analysis results took 1.12–1.18 s from opening the route and importing a PGN. The four-half-move reviews took 360–956 ms. These are wall-clock samples, including browser work and fixture contention. The pinned engine remains 28,360 bytes of JavaScript and 1,845,971 bytes of WASM.
+
+The production build emits a 98.70 kB main JavaScript entry, or 37.25 kB gzip, and excludes the studio, alternate pieces, and engine. Additional piece sets load on selection in development. The Go backend suite, 27 frontend unit tests, four Chromium studio cases, three shared-room cases, and the HTTPS Alpha 2 ten-game journey passed locally. Physical low-end phone timing and animation frame rates remain unmeasured.
+
+## Phase 6.5.1 Chess
+
+The local fixture downloads 28,360 bytes of Stockfish JavaScript and 1,845,971 bytes of WASM, plus a 395,024-byte opening table. Two Windows Chromium runs took 559–643 ms from entering the analysis route through rendering the first evaluation and 232–255 ms to review four half-moves. These wall-clock samples include browser and test work. The production frontend entry is 98.35 kB, or 37.16 kB gzip, and the build excludes Chess studio JavaScript and engine assets.
+
+A run concurrent with the release browser suite took 2,259 ms through the first evaluation and 984 ms for the same four-half-move review. A separate headless Chromium run with a 390-pixel touch viewport measured 343 ms from `uci` to `uciok`, 355 ms through `readyok`, and 80 ms from `go` to `bestmove` on the starting position. The page reported no main-thread tasks over 50 ms overlapping that search. Its JavaScript heap was about 3.10 MB before analysis and 6.50 MB afterward, excluding worker and browser process memory. The worker count went from one to zero when navigating back to the library.
+
+On Windows amd64 with an Intel Core i5-13450HX, 20 iterations of the existing Chess opening benchmark measured 1.39 ms and 321,616 allocated bytes per shared Expert bot decision. The serialized starting spectator view was 777 bytes before WebSocket framing and the room envelope. Full process memory, frame timing, experimental route transfer size, full WebSocket message size, and longer reviews across devices remain unmeasured.
+
+The prebuilt Windows fixture passed all 15 release-mode Playwright cases, including the ten-game room journey and availability checks. The development run passed 24 of 25 cases, including all three Stockfish studio tests and the timed Chess room scenario. The existing lobby test timed out waiting to click Leave room after a reload and passed on an isolated retry.
+
+## Alpha 2 release measurements
+
+The stripped Windows executable was 16,953,344 bytes. Its dependency graph excluded Chess, Ludo, Draw and Guess, and the chess library. The production frontend entry was 97.59 kB, or 36.91 kB gzip, and the ten game views remained lazy-loaded. Coming Soon artwork is included for discovery.
+
+On the local Windows fixture with Go 1.26.12, the 10- and 25-socket scenarios passed. They used two and five rooms respectively. Action p95 was 11.1 ms and 139.7 ms. Sampled peak heap was 1.39 MB and 1.78 MB. Goroutine counts returned from peaks of 40 and 88 to 8 after cleanup. These are local samples rather than a Render capacity claim.
+
+The English dictionary loaded in 0.76 ms with 398,871 allocated bytes. Lookup averaged 26.23 ns without allocation. A four-second Typing Race sample with two bots and one spectator sent 7,257 JSON bytes across five frames, or 1,811 B/s. The largest frame was 1,453 bytes. Heap peaked at 0.69 MiB, and goroutines returned from 5 to 2 after closing the room. The CPU counter rounded to 0.00% of one core at this sampling resolution. The sample excludes TCP and TLS overhead.
+
 ## Phase 6.3 measurements
 
 A synthetic canvas at the 1,800-point cap encoded to 15,596 bytes as a drawing-only projection. One local sample under concurrent test load measured 5.57 ms and 17,670 allocated bytes per marshal. The fixture used three-digit coordinates and excludes the room envelope and transport overhead.

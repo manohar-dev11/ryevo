@@ -20,7 +20,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cfg.Environment != "development" || cfg.HTTPAddress != "127.0.0.1:8080" || cfg.LogLevel != slog.LevelInfo ||
-		cfg.Version != "0.1.0-dev" || cfg.StaticDir != "" || len(cfg.CORSOrigins) != 0 {
+		cfg.Version != ReleaseVersion || cfg.StaticDir != "" || len(cfg.CORSOrigins) != 0 {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 }

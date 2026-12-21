@@ -1,5 +1,35 @@
 @import 'tailwindcss';
 
+.release-news {
+  margin-block: 1.25rem;
+  padding: 1rem 1.25rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--corner);
+}
+
+.release-news summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.release-news p {
+  margin-block: 0.55rem 0;
+  color: var(--muted);
+}
+
+.release-status {
+  align-self: flex-start;
+  margin-block: 0.65rem 0;
+  padding: 0.3rem 0.6rem;
+  color: var(--brand-text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  font-weight: 700;
+}
+
 @theme {
   --color-ryevo-primary: #818cf8;
   --color-ryevo-accent: #2dd4bf;

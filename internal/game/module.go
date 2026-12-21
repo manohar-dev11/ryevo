@@ -49,7 +49,16 @@ type TextOption struct {
 	MaxBytes int    `json:"maxBytes"`
 }
 
+type Availability string
+
+const (
+	Available  Availability = "available"
+	ComingSoon Availability = "coming_soon"
+	Disabled   Availability = "disabled"
+)
+
 type Definition struct {
+	Availability          Availability     `json:"availability"`
 	TextOption            *TextOption      `json:"textOption,omitempty"`
 	MinHumanPlayers       int              `json:"minHumanPlayers,omitempty"`
 	AllowHostRoundSkip    bool             `json:"-"`
@@ -165,6 +174,7 @@ func register[C, S, A, P, V any](module Module[C, S, A, P, V], difficulties []bo
 	planner func(C) computerPlanner[S],
 ) Registration {
 	definition := module.Definition()
+	definition.Availability = Available
 	definition.ComputerDifficulties = slices.Clone(difficulties)
 	return Registration{
 		definition: definition,
@@ -197,6 +207,15 @@ func register[C, S, A, P, V any](module Module[C, S, A, P, V], difficulties []bo
 	}
 }
 
+// CatalogOnly adds discovery metadata without a playable rules entry.
+func CatalogOnly(key, name string, minPlayers, maxPlayers int, status Availability) Registration {
+	return Registration{definition: Definition{Key: key, Name: name, MinPlayers: minPlayers, MaxPlayers: maxPlayers, Availability: status}}
+}
+
+func (r *Registration) Playable() bool {
+	return r != nil && r.definition.Availability == Available && r.start != nil
+}
+
 type Registry struct {
 	entries map[string]*Registration
 	order   []string
@@ -209,10 +228,21 @@ func NewRegistry(entries ...Registration) (*Registry, error) {
 	registry := &Registry{entries: make(map[string]*Registration, len(entries))}
 	for _, entry := range entries {
 		d := entry.definition
-		if entry.start == nil || !keyPattern.MatchString(d.Key) || d.Name == "" || len(d.Name) > 80 ||
-			d.MinPlayers < 1 || d.MaxPlayers < d.MinPlayers || d.MaxPlayers > MaxPlayers || d.ViewVersion < 1 ||
+		if !keyPattern.MatchString(d.Key) || d.Name == "" || len(d.Name) > 80 ||
+			d.MinPlayers < 1 || d.MaxPlayers < d.MinPlayers || d.MaxPlayers > MaxPlayers ||
 			len(d.Options) > 16 || registry.entries[d.Key] != nil {
 			return nil, errors.New("invalid or duplicate game registration")
+		}
+		if !entry.Playable() {
+			if entry.start != nil || (d.Availability != ComingSoon && d.Availability != Disabled) {
+				return nil, errors.New("invalid game availability")
+			}
+			registry.entries[d.Key] = &entry
+			registry.order = append(registry.order, d.Key)
+			continue
+		}
+		if d.ViewVersion < 1 {
+			return nil, errors.New("invalid view version")
 		}
 		var levels []bot.Difficulty
 		for _, difficulty := range d.ComputerDifficulties {
@@ -319,6 +349,9 @@ func cloneOptions(options []IntegerOption) []IntegerOption {
 
 // Settings returns normalized, public configuration. Private setup belongs in Start.
 func (r *Registration) Settings(raw json.RawMessage) (json.RawMessage, error) {
+	if !r.Playable() {
+		return nil, ErrInput
+	}
 	return r.configure(raw)
 }
 

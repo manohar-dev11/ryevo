@@ -11,7 +11,7 @@ services:
       - key: RYEVO_ENV
         value: production
       - key: RYEVO_VERSION
-        value: 0.2.0-alpha
+        value: 0.2.0-alpha.2
       - key: GOMEMLIMIT
         value: 320MiB
       - key: RYEVO_DATABASE_URL

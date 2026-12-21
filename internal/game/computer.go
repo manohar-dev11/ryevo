@@ -35,7 +35,7 @@ func RegisterWithComputer[C, S, A, P, V, I any](module Module[C, S, A, P, V], ad
 }
 
 func (r *Registration) SupportsComputer(level bot.Difficulty) bool {
-	return r != nil && slices.Contains(r.definition.ComputerDifficulties, level)
+	return r.Playable() && slices.Contains(r.definition.ComputerDifficulties, level)
 }
 
 func (i *instance[C, S, A, P, V]) prepareComputer(ctx Context, player Participant, level bot.Difficulty, seed uint64) (bot.Plan, bool) {

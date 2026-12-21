@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased · Phase 6.5.1b
+
+- Refined the Chess board layout with player clocks, compact history, fullscreen, Zen Mode, and saved desktop sizing.
+- Added four original piece sets, Walnut Wood and Marble themes, color overrides, keyboard-accessible settings sections, annotations, and animated moves.
+- Added six bounded Stockfish levels, clock-aware presentation pacing, and local practice takebacks and premoves.
+
+## Unreleased · Phase 6.5.1
+
+- Added the isolated Chess studio with customizable boards, Stockfish practice, PGN/FEN analysis and user-started post-game review.
+- Added Chess draw-offer rejection, proposed-move draw claims, time controls and premoves in the development fixture. Alpha 2 availability is unchanged.
+
+## v0.2.0-alpha.2 · Release candidate
+
+- Added Alpha 2 branding and a What’s New panel.
+- Released catalog scope includes ten games and Ramudu Sita’s corrected five- and six-player presets.
+- Chess, Ludo, and Draw and Guess remain visible as Coming Soon. Release builds omit their gameplay modules and reject creation and selection on the server.
+
 ## Unreleased · Phase 6.3
 
 - Added Chess, Ludo, Draw and Guess, and the traditional Telugu paper-chit game Ramudu Sita.

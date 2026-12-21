@@ -26,6 +26,7 @@ export interface GameOption {
   textOption?: { key: string; label: string; maxBytes: number };
   maxPlayers: number;
   playable: boolean;
+  availability?: 'available' | 'coming_soon' | 'disabled';
   options?: IntegerOption[];
   computerDifficulties?: Difficulty[];
 }

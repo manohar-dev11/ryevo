@@ -27,6 +27,10 @@
   let catalogRequest: AbortController | undefined;
   let catalogFailed = $state(false);
   let roomId = $state<string>();
+  let chessMode = $state<'home' | 'practice' | 'analysis'>();
+  let chessView = $derived(
+    import.meta.env.DEV && chessMode ? import('./games/chess/ChessStudio.svelte') : undefined,
+  );
   let entry = $state<'create' | 'join' | 'practice'>();
   let initialGameKey = $state('tic-tac-toe');
   let guide = $state<Game>();
@@ -73,6 +77,9 @@
   }
 
   function create(gameKey = 'tic-tac-toe', mode: 'create' | 'practice' = 'create') {
+    const selected = liveGames.find((game) => game.key === gameKey);
+    if (!selected?.playable || (mode === 'practice' && !selected.computerDifficulties?.length))
+      return;
     initialGameKey = gameKey;
     entry = mode;
   }
@@ -150,6 +157,11 @@
 
   function route() {
     roomId = /^\/rooms\/([A-Z2-7]{26})\/?$/.exec(location.pathname)?.[1];
+    const chessRoute = /^\/chess(?:\/(practice|analysis))?\/?$/.exec(location.pathname);
+    chessMode =
+      import.meta.env.DEV && chessRoute
+        ? ((chessRoute[1] as 'practice' | 'analysis' | undefined) ?? 'home')
+        : undefined;
     inviteToken =
       location.pathname === '/join'
         ? new URLSearchParams(location.hash.slice(1)).get('invite')?.slice(0, 128)
@@ -217,6 +229,22 @@
         </button>
       {/await}
     {/key}
+  {:else if chessMode && chessView}
+    {#await chessView}
+      <p role="status">Loading Chess…</p>
+    {:then { default: ChessStudio }}
+      <ChessStudio
+        playSound={audio.play}
+        mode={chessMode}
+        canOnline={!!liveGames.find((game) => game.key === 'chess' && game.playable)}
+        online={() => {
+          home();
+          create('chess');
+        }}
+      />
+    {:catch}
+      <p role="alert">Could not open Chess.</p>
+    {/await}
   {:else}
     {#if connection.kind === 'error' || connection.kind === 'disconnected'}
       <div class="connection-note" role="status">
@@ -271,6 +299,20 @@
       />
     </section>
 
+    {#if connection.kind === 'connected' && connection.info.version === '0.2.0-alpha.2'}
+      <details class="release-news">
+        <summary>What’s new in Ryevo — Alpha 2</summary>
+        <p>
+          Ten playable multiplayer games, including seven additions since the original hosted alpha.
+          Try the Backbench Classics collection and Ramudu Sita’s Telugu notebook.
+        </p>
+        <p>
+          Play solo, mix human and computer seats, or host as a spectator. The mobile layouts,
+          keyboard controls, and reconnection flows work in the same private room.
+        </p>
+        <p>Chess, Ludo, and Draw and Guess are coming soon.</p>
+      </details>
+    {/if}
     <section class="discover" id="discover" aria-labelledby="discover-title">
       <div class="discover-heading">
         <h2 id="discover-title">Discover games</h2>
@@ -326,7 +368,8 @@
               <GameCard
                 {game}
                 playable={multiplayer && !!availability?.playable}
-                upcoming={multiplayer && liveGames.length > 0 && !availability?.playable}
+                availability={availability?.availability}
+                studioHref={import.meta.env.DEV && game.id === 'chess' ? '/chess' : undefined}
                 play={() => create(game.id)}
                 practice={multiplayer &&
                 availability?.playable &&

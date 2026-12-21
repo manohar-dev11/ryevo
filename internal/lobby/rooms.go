@@ -34,11 +34,12 @@ func (r *Registry) Catalog() []Game {
 	catalog := make([]Game, 0, len(previewGames))
 	for _, preview := range previewGames {
 		if r.options.Games.Lookup(preview.Key) == nil {
+			preview.Availability = game.ComingSoon
 			catalog = append(catalog, Game{Definition: preview})
 		}
 	}
 	for _, definition := range r.options.Games.Definitions() {
-		catalog = append(catalog, Game{Definition: definition, Playable: true})
+		catalog = append(catalog, Game{Definition: definition, Playable: definition.Availability == game.Available})
 	}
 	return catalog
 }
@@ -66,6 +67,9 @@ type Settings struct {
 }
 
 func (o Options) configure(s Settings) (Settings, error) {
+	if module := o.Games.Lookup(s.GameKey); module != nil && !module.Playable() {
+		return Settings{}, ErrNoGame
+	}
 	d := o.definition(s.GameKey)
 	if s.PlayerLimit < d.MinPlayers || s.PlayerLimit > d.MaxPlayers || d.MaxPlayers == 0 ||
 		s.SpectatorLimit < 1 || s.SpectatorLimit > roomCapacity-s.PlayerLimit {
@@ -173,6 +177,9 @@ func (r *Registry) Create(ctx context.Context, who guest.Session, key string, op
 		role = Spectator
 	default:
 		return Admission{}, false, ErrInvalid
+	}
+	if module := r.options.Games.Lookup(options.GameKey); module != nil && !module.Playable() {
+		return Admission{}, false, ErrNoGame
 	}
 	definition := r.options.definition(options.GameKey)
 	playerLimit, spectatorLimit := definition.MaxPlayers, min(8, roomCapacity-definition.MaxPlayers)

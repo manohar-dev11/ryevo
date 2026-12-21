@@ -14,6 +14,8 @@ import (
 	"time"
 )
 
+const ReleaseVersion = "0.2.0-alpha.2"
+
 type Config struct {
 	Environment     string
 	HTTPAddress     string
@@ -34,7 +36,7 @@ type Config struct {
 func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Environment: valueOr(getenv, "RYEVO_ENV", "development"),
-		Version:     valueOr(getenv, "RYEVO_VERSION", "0.1.0-dev"),
+		Version:     valueOr(getenv, "RYEVO_VERSION", ReleaseVersion),
 		StaticDir:   strings.TrimSpace(getenv("RYEVO_STATIC_DIR")),
 	}
 	onRender := getenv("RENDER") == "true"

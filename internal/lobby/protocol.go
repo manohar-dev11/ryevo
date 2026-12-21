@@ -40,7 +40,7 @@ var (
 	ErrSession     = &Fault{Code: "SESSION_EXPIRED", Message: "Your guest session has expired."}
 	ErrLimit       = &Fault{Code: "ROOM_LIMIT", Message: "The server has reached its room capacity.", Retryable: true}
 	ErrPhase       = &Fault{Code: "INVALID_PHASE", Message: "This action is unavailable in the current phase."}
-	ErrNoGame      = &Fault{Code: "GAME_UNAVAILABLE", Message: "Select a playable game before starting."}
+	ErrNoGame      = &Fault{Code: "GAME_UNAVAILABLE", Message: "Choose an available game to create, configure, or start a match."}
 	ErrRoster      = &Fault{Code: "ROSTER_NOT_READY", Message: "A match needs enough connected players, and every player must be ready."}
 	ErrMatch       = &Fault{Code: "MATCH_MISMATCH", Message: "This command belongs to a different match."}
 	ErrStaleAction = &Fault{Code: "STALE_ACTION", Message: "Play has moved on. Review the latest match state.", Retryable: true}

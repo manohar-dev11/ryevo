@@ -70,6 +70,21 @@
     >
       Export final PGN
     </a>{/if}
+  {#if import.meta.env.DEV && import.meta.env.MODE === 'e2e' && result.gameId === 'chess' && result.pgn}
+    <a
+      class="room-button"
+      href="/chess/analysis"
+      onclick={() => {
+        try {
+          sessionStorage.setItem('ryevo.chess.review', result.pgn ?? '');
+        } catch {
+          /* PGN export remains available. */
+        }
+      }}
+    >
+      Review in Chess analysis
+    </a>
+  {/if}
   <h3>Player scores</h3>
   <Scoreboard
     {standings}

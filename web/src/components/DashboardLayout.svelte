@@ -66,7 +66,9 @@
   <footer class="site-footer">
     <div>
       <strong>Ryevo</strong>
-      {#if version}<span class="build-version">Build {version}</span>{/if}
+      {#if version}<span class="build-version">
+          {version === '0.2.0-alpha.2' ? 'Alpha 2 · ' : ''}Build {version}
+        </span>{/if}
       <span class="service-status" data-status={status} role="status">
         <span class="status-dot" aria-hidden="true"></span>{labels[status]}
       </span>
