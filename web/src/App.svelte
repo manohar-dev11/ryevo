@@ -159,9 +159,7 @@
     roomId = /^\/rooms\/([A-Z2-7]{26})\/?$/.exec(location.pathname)?.[1];
     const chessRoute = /^\/chess(?:\/(practice|analysis))?\/?$/.exec(location.pathname);
     chessMode =
-      import.meta.env.DEV &&
-      (import.meta.env.MODE === 'e2e' || import.meta.env.MODE === 'chess') &&
-      chessRoute
+      import.meta.env.DEV && chessRoute
         ? ((chessRoute[1] as 'practice' | 'analysis' | undefined) ?? 'home')
         : undefined;
     inviteToken =
@@ -318,12 +316,6 @@
     <section class="discover" id="discover" aria-labelledby="discover-title">
       <div class="discover-heading">
         <h2 id="discover-title">Discover games</h2>
-        {#if import.meta.env.DEV && (import.meta.env.MODE === 'e2e' || import.meta.env.MODE === 'chess')}<a
-            class="room-button"
-            href="/chess"
-          >
-            Chess studio
-          </a>{/if}
         <div class="discovery-controls">
           <label class="search-field">
             <Icon name="search" size={19} />
@@ -377,6 +369,7 @@
                 {game}
                 playable={multiplayer && !!availability?.playable}
                 availability={availability?.availability}
+                studioHref={import.meta.env.DEV && game.id === 'chess' ? '/chess' : undefined}
                 play={() => create(game.id)}
                 practice={multiplayer &&
                 availability?.playable &&

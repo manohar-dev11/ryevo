@@ -12,7 +12,7 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.RYEVO_CHROME_PATH || undefined },
   },
   webServer: {
-    command: 'npm run dev -- --mode chess --port 15179 --strictPort --bypass-lock',
+    command: 'npm run dev -- --port 15179 --strictPort --bypass-lock',
     url: 'http://127.0.0.1:15179',
     reuseExistingServer: false,
   },

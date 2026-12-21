@@ -4,7 +4,7 @@
 
 ## Local setup
 
-From `web/`, run `npm ci` and `node scripts/chess-assets.mjs`. For browser-only exploration, run `npm run dev -- --mode chess` and visit `/chess`. Run `npm run test:chess` for the studio-only Chromium suite. For shared matches, run `npm run test:e2e` or use the two loopback servers configured in `web/playwright.config.ts`. The fixture uses an in-memory database. The Chess landing page uses regular room creation when the test catalog exposes Chess.
+From `web/`, run `npm ci`, `node scripts/chess-assets.mjs`, and `npm run dev`. Choose **Open Chess studio** on the Chess card or visit `http://localhost:5173/chess` directly. Run `npm run test:chess` for the studio-only Chromium suite. For shared matches, run `npm run test:e2e` or use the two loopback servers configured in `web/playwright.config.ts`. The fixture uses an in-memory database. The Chess landing page uses regular room creation when the test catalog exposes Chess.
 
 ## Engine boundary
 

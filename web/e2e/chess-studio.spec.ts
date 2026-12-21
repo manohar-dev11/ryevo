@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 test('Stockfish practice and responsive board preferences', async ({ page }, info) => {
-  await page.goto('/chess/practice');
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Open Chess studio' }).click();
+  await expect(page.getByRole('heading', { name: 'Chess', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Play vs Computer' }).click();
   await expect(page.getByRole('heading', { name: 'Play vs Computer' })).toBeVisible();
   await page.getByRole('button', { name: 'Start practice' }).click();
   await page.getByRole('button', { name: 'e2, white pawn' }).click();

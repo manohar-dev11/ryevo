@@ -20,7 +20,6 @@ export default defineConfig(({ mode }) => ({
       name: 'local-chess-assets',
       apply: 'serve',
       configureServer(server) {
-        if (mode !== 'e2e' && mode !== 'chess') return;
         server.middlewares.use('/chess-assets', (req, res, next) => {
           const name = req.url?.slice(1) ?? '';
           if (req.method !== 'GET' || !Object.hasOwn(chessAssets, name)) return next();
