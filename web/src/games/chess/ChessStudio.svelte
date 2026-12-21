@@ -4,6 +4,14 @@
   import type { Cue } from '../../lib/sound';
   import Board from './Board.svelte';
   import Settings from './Settings.svelte';
+  import Piece from './Piece.svelte';
+  import {
+    opponents,
+    presentationTarget,
+    presentationWait,
+    searchBudget,
+    waitForPresentation,
+  } from './thinking';
   import { defaults, preferences, savePreferences, type Preferences } from './preferences';
   import { Stockfish, type Strength, type EngineResult, type Line } from './engine';
   import {
@@ -30,6 +38,11 @@
   let settings = $state({ ...defaults });
   let game = new Chess();
   let position = $state(readBoard(game));
+  let zen = $state(false),
+    fullscreen = $state(false),
+    stage: HTMLElement;
+  let queued = $state(''),
+    resignPending = $state(false);
   let chosen = $state(''),
     promotion = $state<string[]>([]),
     flip = $state(false);
@@ -39,12 +52,16 @@
   let strength = $state<Strength>('Medium'),
     color = $state<'w' | 'b' | 'random'>('w'),
     human = $state<'w' | 'b'>('w'),
+    activeStrength = $state<Strength>('Medium'),
     running = $state(false);
   let depth = $state(11),
     control = $state('0+0'),
     clocks = $state<[number, number]>([0, 0]),
     increment = 0,
+    baseTime = 0,
     anchor = 0;
+  let reply: AbortController | undefined;
+  let clockHistory: [number, number][] = [];
   let timed = $state(false),
     outcome = $state(''),
     thinking = $state(false),
@@ -80,6 +97,17 @@
       !outcome &&
       (mode === 'analysis' || (running && human === position.turn)),
   );
+  let mayPremove = $derived(
+    mode === 'practice' &&
+      cursor === null &&
+      running &&
+      !position.over &&
+      !outcome &&
+      position.turn !== human &&
+      settings.premove,
+  );
+  let opponent = $derived(opponents[running ? activeStrength : strength].name);
+  let lower = $derived<'w' | 'b'>(reversed ? 'b' : 'w');
   let generation = 0,
     openingTicket = 0;
   const engine = new Stockfish();
@@ -116,7 +144,7 @@
     const timer = setInterval(tick, 125);
     return () => {
       clearInterval(timer);
-      engine.stop();
+      cancel();
     };
   });
 
@@ -140,6 +168,8 @@
   }
   function cancel() {
     generation++;
+    reply?.abort();
+    reply = undefined;
     engine.stop();
     thinking = false;
     reviewing = false;
@@ -170,6 +200,10 @@
     cancel();
     cue('start');
     game = new Chess();
+    activeStrength = strength;
+    clockHistory = [];
+    queued = '';
+    resignPending = false;
     evaluation = undefined;
     review = [];
     outcome = '';
@@ -178,6 +212,7 @@
       color === 'random' ? (crypto.getRandomValues(new Uint8Array(1))[0] % 2 ? 'w' : 'b') : color;
     const [base, add] = control.split('+').map(Number);
     increment = add * 1000;
+    baseTime = base * 60000;
     timed = base > 0;
     clocks = [base * 60000, base * 60000];
     anchor = performance.now();
@@ -196,18 +231,21 @@
       cue(
         game.isGameOver()
           ? 'finish'
-          : game.inCheck()
-            ? 'chess-check'
-            : played.captured
-              ? 'chess-capture'
-              : played.san.startsWith('O-O')
-                ? 'chess-castle'
-                : 'move',
+          : played.promotion
+            ? 'chess-promotion'
+            : game.inCheck()
+              ? 'chess-check'
+              : played.captured
+                ? 'chess-capture'
+                : played.san.startsWith('O-O')
+                  ? 'chess-castle'
+                  : 'move',
       );
     } catch {
       message = 'That move is no longer legal.';
       return;
     }
+    if (mode === 'practice') clockHistory.push([...clocks]);
     if (timed) {
       const next: [number, number] = [...clocks];
       next[index] += increment;
@@ -218,6 +256,19 @@
     refresh();
   }
   function choose(to: string, from = chosen) {
+    if (mayPremove) {
+      const mine = (square: string) => position.pieces[square]?.[0] === human;
+      if (!from || from === to || !mine(from) || mine(to)) {
+        chosen = mine(to) ? to : '';
+        return;
+      }
+      const intended = from + to;
+      if (position.pieces[from]?.[1] === 'p' && to[1] === (human === 'w' ? '8' : '1')) {
+        if (settings.autoQueen) finishSelection(intended + 'q');
+        else promotion = [...'qrbn'].map((kind) => intended + kind);
+      } else finishSelection(intended);
+      return;
+    }
     if (!mayMove) return;
     const candidates =
       from && to !== from ? position.legal.filter((move) => move.startsWith(from + to)) : [];
@@ -226,11 +277,61 @@
         promotion = candidates;
         return;
       }
-      cancel();
-      review = [];
-      commit(candidates[0].length === 5 && settings.autoQueen ? from + to + 'q' : candidates[0]);
-      if (mode === 'practice') void respond();
-    } else chosen = position.legal.some((move) => move.startsWith(to)) ? to : '';
+      finishSelection(
+        candidates[0].length === 5 && settings.autoQueen ? from + to + 'q' : candidates[0],
+      );
+    } else {
+      chosen = position.legal.some((move) => move.startsWith(to)) ? to : '';
+      if (from && from !== to && !chosen) cue('chess-illegal');
+    }
+  }
+  function finishSelection(move: string) {
+    if (mayPremove) {
+      queued = move;
+      chosen = '';
+      promotion = [];
+      return;
+    }
+    if (!mayMove) return;
+    if (mode === 'analysis') cancel();
+    review = [];
+    commit(move);
+    if (mode === 'practice') void respond();
+  }
+  function takeback() {
+    const offset = [...position.history].reverse().findIndex((move) => move.color === human);
+    const target = offset < 0 ? -1 : position.history.length - 1 - offset;
+    if (mode !== 'practice' || target < 0) return;
+    cancel();
+    queued = '';
+    resignPending = false;
+    outcome = '';
+    message = '';
+    for (let i = position.history.length; i > target; i--) game.undo();
+    clocks = clockHistory[target];
+    clockHistory.length = target;
+    anchor = performance.now();
+    running = true;
+    refresh();
+  }
+  function resign() {
+    if (settings.confirmResign && !resignPending) {
+      resignPending = true;
+      return;
+    }
+    resignPending = false;
+    queued = '';
+    cancel();
+    outcome = 'You resigned.';
+    cue('finish');
+  }
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === stage) await document.exitFullscreen();
+      else await stage.requestFullscreen();
+    } catch {
+      message = 'Fullscreen is unavailable in this browser.';
+    }
   }
   async function respond() {
     if (
@@ -244,22 +345,56 @@
     )
       return;
     const id = ++generation;
+    const controller = new AbortController();
+    reply = controller;
     thinking = true;
+    const started = performance.now();
+    updateClock(started);
+    if (controller.signal.aborted) return;
+    const index = position.turn === 'w' ? 0 : 1;
+    const clockState = timed ? { remaining: clocks[index], base: baseTime, increment } : undefined;
+    const target = presentationTarget(
+      activeStrength,
+      settings.timing,
+      position.legal.length,
+      !!position.check,
+      Math.random(),
+      clockState,
+    );
     try {
       const result = await engine.search(
         { fen: position.start, moves: position.history.map(uci), turn: position.turn },
-        { strength, depth: strength === 'Custom' ? depth : undefined },
+        {
+          strength: activeStrength,
+          depth: activeStrength === 'Custom' ? depth : undefined,
+          milliseconds: searchBudget(activeStrength, clockState),
+        },
       );
-      if (id === generation && result.best && position.legal.includes(result.best))
-        commit(result.best);
+      if (id !== generation) return;
+      const elapsed = performance.now() - started;
+      const remaining = timed ? clocks[index] - (performance.now() - anchor) : Infinity;
+      await waitForPresentation(presentationWait(target, elapsed, remaining), controller.signal);
+      if (id !== generation || !result.best || !position.legal.includes(result.best)) return;
+      const premove = queued;
+      queued = '';
+      commit(result.best);
+      if (premove && settings.premove && !position.over && !outcome) {
+        if (position.legal.includes(premove)) commit(premove);
+        else cue('chess-illegal');
+      }
     } catch (error) {
       if (id === generation) {
         message = error instanceof Error ? error.message : 'Stockfish error.';
         running = false;
       }
     } finally {
-      if (id === generation) thinking = false;
+      if (id === generation) {
+        thinking = false;
+        reply = undefined;
+      }
     }
+    if (id === generation && position.turn !== human && !position.over && !outcome && running)
+      void respond();
   }
   function importGame() {
     try {
@@ -312,7 +447,6 @@
       : (line.value / 100).toFixed(2);
   }
   function classify(loss: number) {
-    if (loss <= 15) return 'Excellent';
     if (loss <= 35) return 'Excellent';
     if (loss <= 80) return 'Good';
     if (loss <= 140) return 'Inaccuracy';
@@ -399,8 +533,46 @@
   }
 </script>
 
-<svelte:document onvisibilitychange={visibility} />
-<section class="studio" aria-labelledby="chess-title">
+<svelte:document
+  onvisibilitychange={visibility}
+  onfullscreenchange={() => (fullscreen = document.fullscreenElement === stage)}
+/>
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && !fullscreen) zen = false;
+  }}
+/>
+{#snippet player(side: 'w' | 'b')}
+  <div class="player" class:active={displayed.turn === side && !outcome && !displayed.over}>
+    <span class="player-piece"><Piece piece={side + 'k'} set={settings.pieces} /></span>
+    <div class="player-info">
+      <strong>{human === side ? 'You' : opponent}</strong>
+      <span>
+        {side === 'w' ? 'White' : 'Black'}{side !== human && thinking ? ' · Thinking…' : ''}
+      </span>
+    </div>
+    <div class="captured" aria-label={side === 'w' ? 'Captured by White' : 'Captured by Black'}>
+      {#each position.history
+        .slice(0, cursor ?? position.history.length)
+        .filter((move) => move.color === side && move.captured) as move (move.before)}
+        <span>
+          <Piece piece={(side === 'w' ? 'b' : 'w') + move.captured} set={settings.pieces} />
+        </span>
+      {/each}
+    </div>
+    {#if timed}<time class:low={clocks[side === 'w' ? 0 : 1] < 10000}>
+        {clock(clocks[side === 'w' ? 0 : 1])}
+      </time>{/if}
+  </div>
+{/snippet}
+<section
+  bind:this={stage}
+  class="studio"
+  class:zen
+  class:fullscreen
+  aria-labelledby="chess-title"
+  style:--board-width={settings.boardSize + 'px'}
+>
   <nav aria-label="Chess navigation">
     <a href="/">Game library</a><a href="/chess">Chess home</a><a href="/chess/practice">
       Practice
@@ -408,7 +580,6 @@
   </nav>
   <header>
     <div>
-      <span class="label">RYEVO CHESS</span>
       <h1 id="chess-title">
         {mode === 'analysis'
           ? 'Analysis board'
@@ -417,6 +588,19 @@
             : 'Chess'}
       </h1>
     </div>
+    {#if mode !== 'home'}<div class="actions view-actions">
+        <button type="button" class="room-button" aria-pressed={zen} onclick={() => (zen = !zen)}>
+          {zen ? 'Exit Zen' : 'Zen Mode'}
+        </button>
+        <button
+          type="button"
+          class="room-button"
+          aria-pressed={fullscreen}
+          onclick={() => void toggleFullscreen()}
+        >
+          {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+        </button>
+      </div>{/if}
   </header>
   {#if mode === 'home'}
     <div class="studio-grid">
@@ -447,13 +631,8 @@
   {:else}
     <div class="studio-grid">
       <div>
-        <div class="rail">
-          <strong>{displayed.turn === 'w' ? 'White' : 'Black'} to move</strong><span>
-            {outcome || displayed.status}
-          </span>
-        </div>
-        {#if timed}<p class="rail">
-            White <b>{clock(clocks[0])}</b> Black <b>{clock(clocks[1])}</b>
+        {#if mode === 'practice'}{@render player(lower === 'w' ? 'b' : 'w')}{:else}<p class="rail">
+            {displayed.turn === 'w' ? 'White' : 'Black'} to move · {displayed.status}
           </p>{/if}
         <Board
           pieces={displayed.pieces}
@@ -465,24 +644,35 @@
             .map((move) => move.slice(2, 4))}
           last={displayed.last}
           check={displayed.check}
-          interactive={mayMove}
+          interactive={mayMove || mayPremove}
+          {queued}
+          invalidDrop={() => cue('chess-illegal')}
           move={choose}
         />
+        {#if mode === 'practice'}{@render player(lower)}{/if}
+        {#if (outcome || displayed.status) && mode === 'practice'}<p class="rail" role="status">
+            {outcome || displayed.status}
+          </p>{/if}
+        {#if queued}<div class="actions">
+            <span>Premove {queued}</span><button
+              class="room-button"
+              type="button"
+              onclick={() => (queued = '')}
+            >
+              Cancel premove
+            </button>
+          </div>{/if}
         {#if promotion.length}<div class="actions" role="group" aria-label="Pawn promotion">
             {#each promotion as move (move)}
-              <button
-                class="room-button"
-                type="button"
-                onclick={() => {
-                  commit(move);
-                  if (mode === 'practice') void respond();
-                }}
-              >
+              <button class="room-button" type="button" onclick={() => finishSelection(move)}>
                 {({ q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight' } as Record<string, string>)[
                   move[4]
                 ]}
               </button>
             {/each}
+            <button class="room-button" type="button" onclick={() => (promotion = [])}>
+              Cancel
+            </button>
           </div>{/if}
         <div class="actions">
           <button class="room-button" type="button" onclick={() => (flip = !flip)}>
@@ -500,8 +690,8 @@
           <div class="controls">
             <label>
               Difficulty <select bind:value={strength}>
-                {#each ['Easy', 'Medium', 'Hard', 'Expert', 'Custom'] as level (level)}<option>
-                    {level}
+                {#each Object.keys(opponents) as level (level)}<option value={level}>
+                    {level} · {opponents[level as Strength].name}
                   </option>{/each}
               </select>
             </label>
@@ -530,15 +720,25 @@
             {#if running && !outcome && !position.over}<button
                 class="room-button"
                 type="button"
-                onclick={() => {
-                  cancel();
-                  outcome = 'You resigned.';
-                }}
+                onclick={resign}
               >
-                Resign
+                {resignPending ? 'Confirm resignation' : 'Resign'}
               </button>{/if}
-            {#if thinking}<p role="status">Stockfish is thinking…</p>{/if}
-            <p>Local and unranked.</p>
+            {#if resignPending}<button
+                class="room-button"
+                type="button"
+                onclick={() => (resignPending = false)}
+              >
+                Keep playing
+              </button>{/if}
+            <button
+              class="room-button"
+              type="button"
+              disabled={!position.history.some((move) => move.color === human)}
+              onclick={takeback}
+            >
+              Take back
+            </button>
           </div>
         {:else}
           <div class="controls">
@@ -706,7 +906,7 @@
 
 <style>
   .studio {
-    width: min(100%, 68rem);
+    width: min(100%, calc(var(--board-width) + 21rem));
     margin: 0 auto;
     padding-block: 1rem 3rem;
   }
@@ -724,24 +924,23 @@
     text-underline-offset: 0.2rem;
   }
   header {
-    margin: 1.4rem 0 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin: 0.35rem 0 0.65rem;
   }
   h1 {
     font:
-      700 clamp(2.3rem, 5vw, 4.2rem)/1 Georgia,
+      700 clamp(1.5rem, 3vw, 2.5rem)/1 Georgia,
       serif;
     margin: 0.2rem 0;
   }
-  .label {
-    font-weight: 800;
-    letter-spacing: 0.13em;
-    color: var(--muted);
-    font-size: 0.75rem;
-  }
   .studio-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-    gap: clamp(1rem, 4vw, 3rem);
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 19rem);
+    gap: clamp(0.75rem, 2vw, 1.5rem);
     align-items: start;
   }
   aside,
@@ -752,10 +951,8 @@
   }
   .controls,
   .history {
-    border: 1px solid var(--border);
-    border-radius: 0.65rem;
-    padding: 0.75rem;
-    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 0.55rem 0;
   }
   .history ol,
   ul {
@@ -764,7 +961,21 @@
     padding-left: 1.5rem;
     margin: 0.6rem 0;
   }
+  .history ol {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0;
+    list-style: none;
+    gap: 0.2rem;
+  }
+  .history ol button {
+    width: 100%;
+    text-align: left;
+    padding: 0.2rem 0.4rem;
+    border-radius: 0.3rem;
+  }
   .history button[aria-pressed='true'] {
+    background: var(--surface);
     text-decoration: underline;
     font-weight: 700;
   }
@@ -813,9 +1024,89 @@
     top: 50%;
     background: var(--muted);
   }
+  .player {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.7rem;
+    margin: 0.25rem 0;
+  }
+  .player-piece {
+    flex: none;
+    width: 2rem;
+    border-radius: 0.3rem;
+    background: var(--surface);
+  }
+  .player-info {
+    display: grid;
+    min-width: max-content;
+    font-size: 0.86rem;
+    line-height: 1.15;
+  }
+  .player-info span {
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+  .captured {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+  .captured span {
+    width: 1.05rem;
+  }
+  .player time {
+    flex: none;
+    min-width: 3.5em;
+    margin-left: auto;
+    padding: 0.15rem 0.4rem;
+    border-radius: 0.3rem;
+    background: var(--surface);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    font-size: 1.2rem;
+    font-weight: 750;
+  }
+  .player.active time {
+    outline: 1px solid var(--brand);
+  }
+  .player time.low {
+    color: #ce493c;
+  }
+  .studio.zen .studio-grid {
+    grid-template-columns: minmax(0, var(--board-width));
+    justify-content: center;
+  }
+  .studio.zen aside,
+  .studio.zen nav {
+    display: none;
+  }
+  .studio.fullscreen {
+    width: 100%;
+    height: 100%;
+    padding: 0.6rem clamp(0.75rem, 3vw, 2rem);
+    overflow: auto;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .studio.fullscreen .studio-grid {
+    max-width: calc(min(var(--board-width), 100dvh - 10rem) + 21rem);
+    margin: 0 auto;
+  }
+  .studio.fullscreen.zen .studio-grid {
+    max-width: min(var(--board-width), 100dvh - 10rem);
+  }
   @media (max-width: 760px) {
     .studio-grid {
       grid-template-columns: 1fr;
+    }
+    .studio {
+      padding-top: 0.4rem;
+    }
+    .studio.fullscreen .studio-grid {
+      max-width: 100%;
     }
   }
 </style>

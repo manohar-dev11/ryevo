@@ -10,7 +10,9 @@ export type Cue =
   | 'finish'
   | 'chess-capture'
   | 'chess-castle'
-  | 'chess-check';
+  | 'chess-check'
+  | 'chess-promotion'
+  | 'chess-illegal';
 
 export type SoundSettings = { enabled: boolean; volume: number };
 const preferenceKey = 'ryevo.game-sound';
@@ -28,6 +30,8 @@ const notes: Record<Cue, readonly number[]> = {
   'chess-capture': [270, 210],
   'chess-castle': [392, 294],
   'chess-check': [587, 523],
+  'chess-promotion': [523, 698, 784],
+  'chess-illegal': [220, 185],
 };
 
 export function readSoundSettings(read: () => string | null): SoundSettings {

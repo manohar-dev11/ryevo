@@ -36,6 +36,9 @@
   );
   const symbols = '♔♕♖♗♘♙♚♛♜♝♞♟';
   const names = 'kqrbnp';
+  let stage: HTMLElement;
+  let zen = $state(false),
+    fullscreen = $state(false);
   let settings = $state({ ...defaults }),
     flipped = $state(false),
     chosen = $state(''),
@@ -79,13 +82,15 @@
     if (previous !== v.last) {
       if ((previous || v.last) && settings.sound && settings.volume > 0)
         playSound(
-          v.check
-            ? 'chess-check'
-            : v.moves.at(-1)?.includes('x')
-              ? 'chess-capture'
-              : v.moves.at(-1)?.startsWith('O-O')
-                ? 'chess-castle'
-                : 'move',
+          v.last.length === 5
+            ? 'chess-promotion'
+            : v.check
+              ? 'chess-check'
+              : v.moves.at(-1)?.includes('x')
+                ? 'chess-capture'
+                : v.moves.at(-1)?.startsWith('O-O')
+                  ? 'chess-castle'
+                  : 'move',
           settings.volume / 100,
         );
       previous = v.last;
@@ -167,7 +172,21 @@
       return;
     }
     if (moves.length) sendMove(moves.find((move) => move[4] === 'q') ?? moves[0]);
-    else chosen = mine(to) ? to : '';
+    else {
+      chosen = mine(to) ? to : '';
+      if (!chosen) illegal();
+    }
+  }
+  function illegal() {
+    if (settings.sound) playSound('chess-illegal', settings.volume / 100);
+  }
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === stage) await document.exitFullscreen();
+      else await stage.requestFullscreen();
+    } catch {
+      announce = 'Fullscreen is unavailable in this browser.';
+    }
   }
   function command(control: string) {
     if (
@@ -190,17 +209,50 @@
   }
 </script>
 
-<section aria-label="Chess" class="professional-chess">
-  <div>
-    <div class="rail">
-      {#each [v.white, players.find((p) => p.memberId !== v.white)?.memberId] as id, i (id)}
-        {@const player = players.find((p) => p.memberId === id)}
-        <span class:current={id === v.turn}>
-          {i === 0 ? 'White' : 'Black'} · {player?.name}{player?.computer ? ' · Computer' : ''}
-          {#if displayed.length}<b>{clock(displayed[i])}</b>{/if}
-        </span>
-      {/each}
+<svelte:document onfullscreenchange={() => (fullscreen = document.fullscreenElement === stage)} />
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === 'Escape' && !fullscreen) zen = false;
+  }}
+/>
+{#snippet playerPanel(i: number)}
+  {@const player =
+    i === 0
+      ? players.find((p) => p.memberId === v.white)
+      : players.find((p) => p.memberId !== v.white)}
+  <div class="rail" class:current={player?.memberId === v.turn}>
+    <span class="player-piece"><Piece piece={i === 0 ? 'wk' : 'bk'} set={settings.pieces} /></span>
+    <div>
+      <strong>{player?.name}</strong><small>
+        {i === 0 ? 'White' : 'Black'}{player?.computer ? ' · Computer' : ''}
+      </small>
     </div>
+    {#if displayed.length}<time class:low={displayed[i] < 10000}>{clock(displayed[i])}</time>{/if}
+  </div>
+{/snippet}
+<section
+  bind:this={stage}
+  aria-label="Chess"
+  class="professional-chess"
+  class:zen
+  class:fullscreen
+  style:--board-width={settings.boardSize + 'px'}
+>
+  <div class="board-area">
+    <div class="actions view-actions">
+      <button class="room-button" type="button" aria-pressed={zen} onclick={() => (zen = !zen)}>
+        {zen ? 'Exit Zen' : 'Zen Mode'}
+      </button>
+      <button
+        class="room-button"
+        type="button"
+        aria-pressed={fullscreen}
+        onclick={() => void toggleFullscreen()}
+      >
+        {fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+      </button>
+    </div>
+    {@render playerPanel(reverse ? 0 : 1)}
     <p role="status">
       {cursor === null
         ? (players.find((p) => p.memberId === v.turn)?.name ?? 'Player') +
@@ -217,9 +269,11 @@
       last={cursor === null ? v.last : (timeline[cursor - 1] ?? '')}
       check={snapshot.check}
       {queued}
-      interactive={!!seat && cursor === null}
+      interactive={!!seat && cursor === null && (myTurn || settings.premove)}
+      invalidDrop={illegal}
       move={play}
     />
+    {@render playerPanel(reverse ? 1 : 0)}
     {#if promotion.length}<div class="actions" role="group" aria-label="Pawn promotion">
         {#each promotion as move (move)}
           <button class="room-button" type="button" onclick={() => sendMove(move)}>
@@ -367,7 +421,8 @@
 <style>
   .professional-chess {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, var(--board-width)) minmax(15rem, 19rem);
+    align-items: start;
     gap: 1rem;
   }
   aside {
@@ -384,17 +439,57 @@
     gap: 0.45rem;
     align-items: center;
   }
-  .rail span {
-    padding: 0.35rem 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 0.35rem;
+  .rail {
+    min-height: 2.7rem;
+    margin: 0.25rem 0;
   }
-  .rail .current {
-    outline: 2px solid var(--brand);
+  .rail .player-piece {
+    width: 2rem;
+    background: var(--surface);
+    border-radius: 0.3rem;
   }
-  .rail b {
-    padding-inline-start: 0.45rem;
+  .rail small {
+    display: block;
+    color: var(--muted);
+  }
+  .rail time {
+    margin-left: auto;
+    min-width: 3.5em;
+    padding: 0.15rem 0.4rem;
+    text-align: center;
+    border-radius: 0.3rem;
+    background: var(--surface);
     font-variant-numeric: tabular-nums;
+    font-size: 1.2rem;
+    font-weight: 750;
+  }
+  .rail.current time {
+    outline: 1px solid var(--brand);
+  }
+  .rail time.low {
+    color: #ce493c;
+  }
+  .view-actions {
+    justify-content: flex-end;
+  }
+  .professional-chess.zen {
+    grid-template-columns: minmax(0, var(--board-width));
+    justify-content: center;
+  }
+  .professional-chess.zen aside {
+    display: none;
+  }
+  .professional-chess.fullscreen {
+    overflow: auto;
+    background: var(--surface);
+    color: var(--text);
+    padding: 1rem;
+    justify-content: center;
+  }
+  .professional-chess.fullscreen .board-area {
+    width: 100%;
+    max-width: min(var(--board-width), 100dvh - 12rem);
+    justify-self: center;
   }
   .capture-row span {
     display: block;
@@ -402,8 +497,7 @@
   }
   .moves {
     padding: 0.55rem;
-    border: 1px solid var(--border);
-    border-radius: 0.45rem;
+    border-top: 1px solid var(--border);
   }
   ol {
     max-height: 12rem;

@@ -54,8 +54,9 @@ test('configures advertised options and terminates its worker', async () => {
   const engine = new Stockfish(() => fake as unknown as Worker);
   const result = await engine.search({ ...position, moves: [] }, { strength: 'Easy', lines: 2 });
   expect(result.best).toBe('e2e4');
-  expect(fake.commands).toContain('setoption name Skill Level value 0');
+  expect(fake.commands).toContain('setoption name Skill Level value 2');
   expect(fake.commands).toContain('setoption name MultiPV value 2');
+  expect(fake.commands).toContain('go depth 5 movetime 130 nodes 2200');
   engine.stop();
   expect(fake.commands.slice(-2)).toEqual(['stop', 'quit']);
   expect(fake.closed).toBe(true);

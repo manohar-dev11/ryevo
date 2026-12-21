@@ -5,12 +5,22 @@ export const themes = {
   Midnight: ['#929bb5', '#4b5876', '#ffc768', '#202941'],
   'Ryevo Indigo': ['#ded9f6', '#7666a0', '#f8c96f', '#362364'],
   Slate: ['#e4e7ea', '#778392', '#ffce5c', '#344455'],
+  'Walnut Wood': ['#edcda2', '#875639', '#ffd581', '#4b2d27'],
+  Marble: ['#f0ede5', '#7f8b8f', '#ffce73', '#2d414c'],
   'Classic Brown': ['#efdbb3', '#ad7f5f', '#f5cf72', '#503424'],
 } as const;
 export type Theme = keyof typeof themes;
+export const pieceSets = ['Classic', 'Modern', 'Minimal', 'Neo', 'Wooden', 'Fantasy'] as const;
+export const timings = ['Instant', 'Fast', 'Natural', 'Relaxed'] as const;
+export type Timing = (typeof timings)[number];
+export type PieceSet = (typeof pieceSets)[number];
+export const boardColors = ['light', 'dark', 'selection', 'premove'] as const;
 export type Preferences = {
   theme: Theme;
-  pieces: 'Classic' | 'Modern';
+  pieces: PieceSet;
+  timing: Timing;
+  boardSize: number;
+  colors: Partial<Record<(typeof boardColors)[number], string>>;
   orientation: 'auto' | 'white' | 'black';
   coordinates: boolean;
   animation: boolean;
@@ -28,6 +38,9 @@ export const preferenceKey = 'ryevo.chess.preferences.v1';
 export const defaults: Preferences = {
   theme: 'Classic Green',
   pieces: 'Classic',
+  timing: 'Natural',
+  boardSize: 640,
+  colors: {},
   orientation: 'auto',
   coordinates: true,
   animation: true,
@@ -44,12 +57,21 @@ export const defaults: Preferences = {
 export function preferences(): Preferences {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(preferenceKey) ?? 'null');
-    const result = { ...defaults };
+    const result: Preferences = { ...defaults, colors: {} };
     if (!saved || typeof saved !== 'object') return result;
     const old = saved as Record<string, unknown>;
     if (typeof old.theme === 'string' && Object.hasOwn(themes, old.theme))
       result.theme = old.theme as Theme;
-    if (old.pieces === 'Classic' || old.pieces === 'Modern') result.pieces = old.pieces;
+    if (pieceSets.includes(old.pieces as PieceSet)) result.pieces = old.pieces as PieceSet;
+    if (timings.includes(old.timing as Timing)) result.timing = old.timing as Timing;
+    if (typeof old.boardSize === 'number' && old.boardSize >= 380 && old.boardSize <= 820)
+      result.boardSize = old.boardSize;
+    if (old.colors && typeof old.colors === 'object') {
+      for (const key of boardColors) {
+        const color = (old.colors as Record<string, unknown>)[key];
+        if (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)) result.colors[key] = color;
+      }
+    }
     if (old.orientation === 'auto' || old.orientation === 'white' || old.orientation === 'black')
       result.orientation = old.orientation;
     for (const key of [

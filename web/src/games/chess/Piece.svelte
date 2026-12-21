@@ -1,5 +1,6 @@
 <script lang="ts">
-  let { piece, set = 'Classic' }: { piece: string; set?: 'Classic' | 'Modern' } = $props();
+  import type { PieceSet } from './preferences';
+  let { piece, set = 'Classic' }: { piece: string; set?: PieceSet } = $props();
   const classic: Record<string, string> = {
     k: 'M13 34l2-9-5-6q-2-8 6-8 5 0 8 7 3-7 8-7 8 0 6 8l-5 6 2 9Z M24 16V3m-5 5h10',
     q: 'M12 34 8 14l8 6 8-10 8 10 8-6-4 20Z M7 11h1m8 5h1m7-9h1m7 9h1m7-5h1',
@@ -16,14 +17,52 @@
     n: 'M10 37V23l9-13h15l5 9-17 4 11 14Z M24 16h2',
     p: 'M24 8a8 8 0 1 0 .1 0Z M9 37a15 15 0 0 1 30 0Z',
   };
+  const extras = {
+    Minimal: () => import('./sets/Minimal'),
+    Neo: () => import('./sets/Neo'),
+    Wooden: () => import('./sets/Wooden'),
+    Fantasy: () => import('./sets/Fantasy'),
+  };
+  let loaded = $state<{ set: PieceSet; shapes: Record<string, string> }>();
+  $effect(() => {
+    const requested = set;
+    if (requested === 'Classic' || requested === 'Modern') return;
+    let active = true;
+    void extras[requested]()
+      .then(({ default: shapes }) => {
+        if (active) loaded = { set: requested, shapes };
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  });
+  let artwork = $derived(loaded?.set === set ? loaded.shapes : set === 'Modern' ? modern : classic);
   let isWhite = $derived(piece[0] === 'w');
-  let shape = $derived((set === 'Classic' ? classic : modern)[piece[1]]);
+  let shape = $derived(artwork[piece[1]]);
+  let fill = $derived(
+    set === 'Wooden'
+      ? isWhite
+        ? '#ffdb9a'
+        : '#573223'
+      : set === 'Fantasy'
+        ? isWhite
+          ? '#fdf1d1'
+          : '#273058'
+        : isWhite
+          ? '#fff7df'
+          : '#222737',
+  );
 </script>
 
-<svg viewBox="0 0 48 48" aria-hidden="true">
+<svg
+  viewBox="0 0 48 48"
+  aria-hidden="true"
+  data-piece-set={loaded?.set === set || set === 'Modern' ? set : 'Classic'}
+>
   <path
     d={shape}
-    fill={isWhite ? '#fff7df' : '#222737'}
+    {fill}
     stroke={isWhite ? '#44384a' : '#f1e4ce'}
     stroke-width="2.3"
     stroke-linecap="round"
